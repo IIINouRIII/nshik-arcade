@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#04060d">
 <title>Neuro — three experiments in evolution</title>
-<meta name="description" content="A neuroevolution lab with three experiments: pilots reach the light, collect five lights, or evolve prey against hunters. Small neural nets, no libraries. Save a champion brain as JSON.">
+<meta name="description" content="A neuroevolution lab with three experiments: pilots reach the light, collect six lights, or evolve prey against hunters. Small neural nets, no libraries. Save a champion brain as JSON or share a link to it.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='14' cy='32' r='4' fill='%239fe8ff'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23b69cff'/%3E%3Ccircle cx='50' cy='24' r='4.5' fill='%23ffd479'/%3E%3Cpath d='M18 32 L27 32 M37 32 L46 25' stroke='%239fe8ff' stroke-width='2' stroke-linecap='round' opacity='.6'/%3E%3C/svg%3E">
 <style>
   :root{
@@ -80,7 +80,8 @@
   .teamTabs button[data-team="1"].on{background:rgba(255,159,199,.14);border-color:rgba(255,159,199,.5);color:#fff}
   canvas#net{display:block;width:100%;height:148px}
   .legend{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:7.5px;letter-spacing:.14em;text-transform:uppercase;color:#6d80a0}
-  .watchBtn{display:block;width:100%;margin-top:8px;padding:7px 8px;font-size:8.5px;letter-spacing:.14em}
+  .brainBtns{display:flex;gap:6px;margin-top:8px}
+  .watchBtn{flex:1;padding:7px 6px;font-size:8.5px;letter-spacing:.1em}
   .watchBtn.on{background:rgba(255,212,121,.12);border-color:rgba(255,212,121,.5);color:#fff}
   .banner{
     position:fixed;left:50%;top:74px;transform:translateX(-50%);z-index:5;
@@ -203,7 +204,10 @@
     </div>
     <canvas id="net" role="img" aria-label="Weights of the selected champion neural network"></canvas>
     <div class="legend"><span>8 → 10 → 2</span><span>100 weights</span></div>
-    <button id="watch" class="watchBtn" type="button">Watch brain</button>
+    <div class="brainBtns">
+      <button id="watch" class="watchBtn" type="button">Watch</button>
+      <button id="share" class="watchBtn" type="button">Share</button>
+    </div>
   </div>
 </aside>
 
@@ -266,6 +270,7 @@ const mutValEl = document.getElementById('mutVal');
 const toastEl = document.getElementById('toast');
 const bannerEl = document.getElementById('banner');
 const watchBtn = document.getElementById('watch');
+const shareBtn = document.getElementById('share');
 
 const TAU = Math.PI * 2;
 const IN = 8, HID = 10, OUT = 2;
@@ -784,7 +789,7 @@ function startRun() {
   showcase = false;
   snap = null;
   bannerEl.hidden = true;
-  watchBtn.textContent = 'Watch brain';
+  watchBtn.textContent = 'Watch';
   watchBtn.classList.remove('on');
   syncTabs();
   updateHud();
@@ -842,7 +847,7 @@ function stopShowcase() {
   if (!showcase) return;
   showcase = false;
   bannerEl.hidden = true;
-  watchBtn.textContent = 'Watch brain';
+  watchBtn.textContent = 'Watch';
   watchBtn.classList.remove('on');
   if (snap) {
     agents = snap.agents;
@@ -1411,6 +1416,118 @@ function saveBrain() {
   toast('Brain saved · ' + team + ' · gen ' + pad2(g));
 }
 
+function encodeBrainPayload() {
+  const teams = mode === 'duel' ? [0, 1] : [showTeam];
+  if (teams.some((t) => !champion[t])) return null;
+  const modeCode = mode === 'reach' ? 0 : mode === 'duel' ? 1 : 2;
+  const bytes = [1, modeCode, showTeam, championGen[showTeam] & 255, teams.length];
+  for (const t of teams) {
+    const b = champion[t];
+    const put = (v) => { bytes.push(Math.round(clamp(v, -3.5, 3.5) / 3.5 * 127) & 255); };
+    for (let h = 0; h < HID; h++) for (let i = 0; i < IN; i++) put(b.W1[h][i]);
+    for (let h = 0; h < HID; h++) put(b.b1[h]);
+    for (let o = 0; o < OUT; o++) for (let h = 0; h < HID; h++) put(b.W2[o][h]);
+    for (let o = 0; o < OUT; o++) put(b.b2[o]);
+  }
+  let s = '';
+  for (const v of bytes) s += String.fromCharCode(v & 255);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeBrainPayload(payload) {
+  try {
+    if (!payload || payload.length > 4096) return null;
+    const b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+    const raw = atob(b64 + pad);
+    if (raw.length < 5 || raw.charCodeAt(0) !== 1) return null;
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    const m = bytes[1];
+    const team = bytes[2] === 1 ? 1 : 0;
+    const genV = bytes[3];
+    const count = bytes[4];
+    if (m > 2 || count < 1 || count > 2) return null;
+    if ((m === 1) !== (count === 2)) return null;
+    if (bytes.length !== 5 + count * 112) return null;
+    let p = 5;
+    const dq = () => {
+      const v = (bytes[p] > 127 ? bytes[p] - 256 : bytes[p]) / 127 * 3.5;
+      p += 1;
+      return v;
+    };
+    const brains = [];
+    for (let k = 0; k < count; k++) {
+      const b = { W1: [], b1: [], W2: [], b2: [] };
+      for (let h = 0; h < HID; h++) {
+        const row = new Float32Array(IN);
+        for (let i = 0; i < IN; i++) row[i] = dq();
+        b.W1.push(row);
+      }
+      for (let h = 0; h < HID; h++) b.b1.push(dq());
+      for (let o = 0; o < OUT; o++) {
+        const row = new Float32Array(HID);
+        for (let h = 0; h < HID; h++) row[h] = dq();
+        b.W2.push(row);
+      }
+      for (let o = 0; o < OUT; o++) b.b2.push(dq());
+      brains.push(b);
+    }
+    return {
+      mode: m === 0 ? 'reach' : m === 1 ? 'duel' : 'collect',
+      team,
+      gen: genV,
+      brains,
+    };
+  } catch (err) {
+    return null;
+  }
+}
+
+function loadSharedBrain(payload) {
+  const d = decodeBrainPayload(payload);
+  if (!d) {
+    toast('That brain link is not valid');
+    return;
+  }
+  mode = d.mode;
+  startRun();
+  for (let i = 0; i < d.brains.length; i++) {
+    champion[i] = d.brains[i];
+    championGen[i] = d.gen;
+    championFit[i] = null;
+  }
+  showTeam = d.mode === 'duel' ? d.team : 0;
+  syncTabs();
+  reveal();
+  veil.style.display = 'none';
+  startShowcase();
+  if (showcase) toast('Shared brain · gen ' + pad2(d.gen));
+}
+
+function shareBrain() {
+  if (!champion[showTeam] || (mode === 'duel' && !champion[1])) {
+    toast('Train one generation first');
+    return;
+  }
+  const payload = encodeBrainPayload();
+  if (!payload) {
+    toast('Train one generation first');
+    return;
+  }
+  const link = location.href.split('#')[0] + '#brain=' + payload;
+  const done = () => toast('Link copied · send it to anyone');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(link).then(done, () => {
+      location.hash = 'brain=' + payload;
+      toast('Link is in the address bar');
+    });
+  } else {
+    location.hash = 'brain=' + payload;
+    toast('Link is in the address bar');
+  }
+}
+
 function reveal() {
   veil.classList.add('gone');
   veil.setAttribute('aria-hidden', 'true');
@@ -1449,6 +1566,7 @@ resetBtn.addEventListener('click', () => {
 
 saveBtn.addEventListener('click', saveBrain);
 watchBtn.addEventListener('click', () => { if (showcase) stopShowcase(); else startShowcase(); });
+shareBtn.addEventListener('click', shareBrain);
 beginBtn.addEventListener('click', reveal);
 duelBtn.addEventListener('click', () => {
   setMode('duel');
@@ -1553,7 +1671,9 @@ resize();
 startRun();
 phase = 'intro';
 updateHud();
-if (location.hash === '#duel') {
+if (location.hash.indexOf('#brain=') === 0) {
+  loadSharedBrain(location.hash.slice(7));
+} else if (location.hash === '#duel') {
   setMode('duel');
   reveal();
 } else if (location.hash === '#collect') {

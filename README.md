@@ -29,10 +29,12 @@ The panel shows the selected champion's weights: cyan edges excite, violet edges
 
 **Watch brain** re-runs the champion and lights each neuron as it fires, so you can see the policy think. Training freezes while you watch; press Stop to continue where you left off.
 
+**Share** copies a link with the champion's weights in the URL hash. Anyone who opens it gets the same brain in the showcase, with no server. Brain links use `#brain=…`.
+
 ### Controls
 
 - `space` pause · `1` `2` `4` `8` speed · `m` switch experiment · `w` watch · `r` reset · `e` save brain
-- Sliders: mutation strength. Buttons: pause, speed, reset, save, watch.
+- Sliders: mutation strength. Buttons: pause, speed, reset, save, watch, share.
 - `m` cycles through the three experiments.
 - Deep links: `#play` starts Reach, `#duel` starts Duel, `#collect` starts Collect.
 
