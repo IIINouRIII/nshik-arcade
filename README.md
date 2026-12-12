@@ -2,7 +2,7 @@
 
 Six small browser toys, built with plain HTML, CSS, canvas and no libraries. No accounts, no ads, no build step.
 
-**[Live arcade →](https://nshik-arcade-d5tix2.freebuff.site/)**
+**[Live arcade →](https://nshik-arcade-d5tix2.freebuff.site/)** · **[GitHub Pages →](https://iiinouriii.github.io/nshik-arcade/)**
 
 | Page | What it is |
 | --- | --- |
