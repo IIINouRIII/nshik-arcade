@@ -4,232 +4,608 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#04060d">
-<title>Neuro — three experiments in evolution</title>
-<meta name="description" content="A neuroevolution lab with three experiments: pilots reach the light, collect six lights, or evolve prey against hunters. Small neural nets, no libraries. Save a champion brain as JSON or share a link to it.">
+<title>Neuro Lab — a machine-learning workbench</title>
+<meta name="description" content="A browser machine-learning workbench: train tiny neural networks with neuroevolution, measure them on held-out episodes, save and share models. Three tasks, no server.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='14' cy='32' r='4' fill='%239fe8ff'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23b69cff'/%3E%3Ccircle cx='50' cy='24' r='4.5' fill='%23ffd479'/%3E%3Cpath d='M18 32 L27 32 M37 32 L46 25' stroke='%239fe8ff' stroke-width='2' stroke-linecap='round' opacity='.6'/%3E%3C/svg%3E">
 <style>
   :root{
-    --ink:#eaf3ff;
+    --bg:#05070e;
+    --panel:#080c16;
+    --panel2:#0b111d;
+    --ink:#e8f1ff;
     --dim:#8ba0bf;
-    --line:rgba(150,185,235,.16);
+    --dim2:#617792;
+    --line:rgba(145,180,235,.14);
+    --line2:rgba(145,180,235,.28);
     --cyan:#9fe8ff;
     --violet:#b69cff;
     --gold:#ffd479;
     --mint:#8ff0cf;
     --rose:#ff9fc7;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   }
   *{box-sizing:border-box}
-  html,body{height:100%}
+  html,body{margin:0;min-height:100%}
+  html{background:var(--bg)}
   body{
-    margin:0;background:#04060d;color:var(--ink);overflow:hidden;
-    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    -webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+    color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;
+    background:
+      radial-gradient(1100px 620px at 16% -12%, rgba(159,232,255,.06), transparent 60%),
+      radial-gradient(900px 620px at 102% 0%, rgba(182,156,255,.055), transparent 55%),
+      var(--bg);
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
   }
-  canvas#stage{position:fixed;inset:0;display:block}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+  button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:6px}
+  a{color:inherit}
+  ::selection{background:rgba(159,232,255,.25)}
 
-  .bar{
-    position:fixed;top:0;left:0;right:0;z-index:3;
-    display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;
-    padding:18px 22px;pointer-events:none;
+  /* ---------- top bar ---------- */
+  .top{
+    height:58px;display:flex;align-items:center;gap:18px;padding:0 18px;
+    border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30;
+    background:rgba(5,7,14,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
   }
-  .brand{font-size:12px;letter-spacing:.34em;font-weight:600;color:#d9e8ff}
-  .brand small{display:block;margin-top:5px;font-size:9px;letter-spacing:.22em;font-weight:500;color:var(--dim);text-transform:uppercase}
-  .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;pointer-events:auto}
-  .tabs{display:flex;gap:5px;padding-right:9px;margin-right:1px;border-right:1px solid var(--line)}
-  button{
-    font:inherit;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);
-    background:rgba(120,160,220,.06);border:1px solid var(--line);border-radius:999px;
-    padding:8px 13px;cursor:pointer;transition:background .2s,border-color .2s,color .2s;
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .mark{
+    width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--line2);border-radius:9px;
+    background:linear-gradient(160deg,rgba(159,232,255,.16),rgba(182,156,255,.1));
   }
-  button:hover{background:rgba(120,180,255,.14);border-color:rgba(150,200,255,.4)}
-  button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
-  button.on{background:rgba(159,232,255,.13);border-color:rgba(159,232,255,.45);color:#fff}
-  button.tab{padding:7px 11px;font-size:9.5px;letter-spacing:.1em}
+  .mark svg{width:18px;height:18px}
+  .brand b{display:block;font-size:12.5px;letter-spacing:.24em;font-weight:650;white-space:nowrap}
+  .brand small{display:block;margin-top:2px;font-size:8.5px;letter-spacing:.13em;color:var(--dim);text-transform:uppercase;white-space:nowrap}
+  .views{display:flex;align-items:center;gap:2px;height:100%}
+  .viewTab{
+    position:relative;background:none;border:0;padding:0 12px;height:100%;color:var(--dim);
+    font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+  }
+  .viewTab:hover{color:var(--ink)}
+  .viewTab.on{color:var(--ink)}
+  .viewTab.on:after{
+    content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;
+    background:linear-gradient(90deg,var(--cyan),var(--violet));
+  }
+  .count{
+    display:inline-block;min-width:16px;margin-left:5px;padding:1px 5px;border-radius:999px;
+    background:rgba(159,232,255,.12);color:var(--cyan);font-family:var(--mono);font-size:8.5px;text-align:center;
+  }
+  .topRight{margin-left:auto;display:flex;align-items:center;gap:12px}
+  .status{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:9.5px;color:var(--dim);white-space:nowrap}
+  .status b{color:var(--ink);font-weight:500;text-transform:uppercase;letter-spacing:.1em}
+  .status i{width:6px;height:6px;border-radius:50%;background:var(--dim2);color:var(--dim2);box-shadow:0 0 8px currentColor;transition:background .2s}
+  .status i.run{background:var(--mint);color:var(--mint)}
+  .status i.pause{background:var(--gold);color:var(--gold)}
+  .status i.eval{background:var(--violet);color:var(--violet)}
+  .status em{font-style:normal;color:var(--dim2)}
+  .ghost{
+    display:inline-flex;align-items:center;gap:6px;background:transparent;border:1px solid var(--line);
+    border-radius:8px;padding:7px 10px;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--dim);text-decoration:none;
+  }
+  .ghost:hover{color:var(--ink);border-color:var(--line2)}
 
-  .hud{position:fixed;right:18px;top:76px;z-index:3;width:216px;display:grid;gap:10px}
-  .panel{
-    border:1px solid var(--line);border-radius:16px;background:rgba(6,10,20,.64);
-    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:12px 14px;
+  /* ---------- shell ---------- */
+  main{height:calc(100vh - 58px)}
+  .view[hidden]{display:none!important}
+  #viewTrain{
+    display:grid;grid-template-columns:262px minmax(0,1fr) 306px;gap:12px;
+    padding:12px 14px;height:100%;overflow:hidden;
   }
-  .genline{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-  .genline span{font-size:8.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim)}
-  .genline b{font-size:26px;font-weight:300;letter-spacing:.02em;font-variant-numeric:tabular-nums;line-height:1}
-  .rows{display:grid;gap:5px;margin:8px 0 9px}
-  .rows div{display:flex;justify-content:space-between;gap:10px;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
-  .rows b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:.04em}
-  .spark{display:block;width:100%;height:56px;margin:0 0 9px}
-  .mut{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;font-size:8.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
-  .mut b{color:var(--ink);font-size:9px;letter-spacing:.05em;font-variant-numeric:tabular-nums}
+  .rail{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto;padding-right:2px}
+  .rail::-webkit-scrollbar{width:6px}
+  .rail::-webkit-scrollbar-thumb{background:rgba(150,185,235,.18);border-radius:6px}
+  .card{
+    border:1px solid var(--line);border-radius:12px;min-width:0;
+    background:linear-gradient(180deg,rgba(10,16,28,.86),rgba(7,11,19,.84));
+    padding:12px 13px;
+  }
+  .rail.left > .card, .rail.right > .card{flex:0 0 auto}
+  .rail.left > .card.grow{flex:1 1 auto;min-height:140px;display:flex;flex-direction:column}
+  .cardHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+  h2{margin:0;font-size:9px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
+  .pill{
+    font-family:var(--mono);font-size:8px;letter-spacing:.05em;padding:3px 7px;border-radius:999px;
+    border:1px solid var(--line);color:var(--dim);background:rgba(150,185,235,.05);white-space:nowrap;
+  }
+  .pill.gold{color:var(--gold);border-color:rgba(255,212,121,.32);background:rgba(255,212,121,.07)}
+  .pill.mint{color:var(--mint);border-color:rgba(143,240,207,.3);background:rgba(143,240,207,.06)}
+  .mini{
+    background:transparent;border:1px solid var(--line);border-radius:7px;padding:4px 7px;
+    font-size:8.5px;letter-spacing:.08em;color:var(--dim);text-transform:uppercase;
+  }
+  .mini:hover{color:var(--ink);border-color:var(--line2)}
+  .primary{
+    background:linear-gradient(180deg,rgba(159,232,255,.24),rgba(159,232,255,.1));
+    border:1px solid rgba(159,232,255,.5);color:#f2fbff;border-radius:8px;padding:9px 12px;
+    font-size:10px;letter-spacing:.1em;text-transform:uppercase;transition:background .2s,border-color .2s;
+  }
+  .primary:hover{background:linear-gradient(180deg,rgba(159,232,255,.32),rgba(159,232,255,.14));border-color:rgba(159,232,255,.72)}
+  .primary:disabled{opacity:.45;cursor:not-allowed}
+  .ghostBtn{
+    background:rgba(120,160,220,.06);border:1px solid var(--line);border-radius:8px;padding:8px 9px;
+    font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);white-space:nowrap;
+  }
+  .ghostBtn:hover{color:var(--ink);border-color:var(--line2)}
+  .wide{width:100%}
+
+  /* ---------- setup rail ---------- */
+  .taskGrid{display:grid;gap:5px}
+  .task{
+    display:flex;align-items:baseline;justify-content:space-between;gap:8px;text-align:left;
+    background:rgba(120,160,220,.04);border:1px solid var(--line);border-radius:8px;padding:7px 9px;
+    color:var(--dim);
+  }
+  .task b{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);font-weight:500}
+  .task span{font-size:9px;color:var(--dim2)}
+  .task:hover{border-color:var(--line2)}
+  .task.on{background:rgba(159,232,255,.1);border-color:rgba(159,232,255,.4)}
+  .task.on span{color:var(--dim)}
+  .taskCopy{margin:9px 0 0;font-size:10.5px;line-height:1.6;color:var(--dim)}
+  .field{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:8px;margin:8px 0;font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+  .field input[type=number]{
+    width:100%;background:rgba(120,160,220,.06);border:1px solid var(--line);border-radius:6px;
+    padding:5px 7px;color:var(--ink);font-family:var(--mono);font-size:10px;letter-spacing:.03em;
+  }
+  .field output{font-family:var(--mono);font-size:9px;color:var(--ink);letter-spacing:0}
   input[type=range]{
     -webkit-appearance:none;appearance:none;width:100%;height:2px;border-radius:2px;
-    background:rgba(150,185,235,.25);outline:none;cursor:pointer;
+    background:rgba(150,185,235,.24);outline:none;cursor:pointer;
   }
   input[type=range]::-webkit-slider-thumb{
     -webkit-appearance:none;appearance:none;width:11px;height:11px;border-radius:50%;
-    background:var(--cyan);border:0;box-shadow:0 0 10px rgba(159,232,255,.6);cursor:pointer;
+    background:var(--cyan);border:0;box-shadow:0 0 10px rgba(159,232,255,.55);cursor:pointer;
   }
-  input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--cyan);border:0;box-shadow:0 0 10px rgba(159,232,255,.6);cursor:pointer}
-  input[type=range]:focus-visible{outline:2px solid var(--cyan);outline-offset:6px}
+  input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--cyan);border:0;box-shadow:0 0 10px rgba(159,232,255,.55);cursor:pointer}
+  .kv{display:flex;justify-content:space-between;gap:8px;font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);padding:3px 0}
+  .kv b{font-family:var(--mono);font-size:9px;color:var(--ink);font-weight:400;letter-spacing:0}
+  .runRow{display:grid;grid-template-columns:1fr auto auto;gap:6px;margin-top:11px}
+  .runRow .primary{padding:8px 8px;font-size:9px}
+  .speedRow{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+  .speedRow button{
+    background:rgba(120,160,220,.08);border:1px solid var(--line);border-radius:6px;
+    padding:4px 8px;font-family:var(--mono);font-size:9px;color:var(--ink);
+  }
+  .speedRow span:last-child{margin-left:auto;font-family:var(--mono);font-size:8px;letter-spacing:0;color:var(--dim2);text-transform:none}
 
-  .brain .cap{display:flex;justify-content:space-between;gap:8px;font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
-  .brain .cap b{color:var(--gold);font-weight:500;letter-spacing:.06em}
-  .teamTabs{display:flex;gap:4px;margin:0 0 7px}
-  .teamTabs[hidden]{display:none}
-  .teamTabs button{padding:3px 8px;font-size:8px;letter-spacing:.12em;border-radius:7px}
-  .teamTabs button.on{background:rgba(143,240,207,.14);border-color:rgba(143,240,207,.45);color:#fff}
-  .teamTabs button[data-team="1"].on{background:rgba(255,159,199,.14);border-color:rgba(255,159,199,.5);color:#fff}
-  canvas#net{display:block;width:100%;height:148px}
-  .legend{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:7.5px;letter-spacing:.14em;text-transform:uppercase;color:#6d80a0}
-  .brainBtns{display:flex;gap:6px;margin-top:8px}
-  .watchBtn{flex:1;padding:7px 6px;font-size:8.5px;letter-spacing:.1em}
-  .watchBtn.on{background:rgba(255,212,121,.12);border-color:rgba(255,212,121,.5);color:#fff}
+  .log{flex:1 1 auto;min-height:0;overflow:auto;font-family:var(--mono);font-size:9px;line-height:1.65;color:var(--dim)}
+  .log::-webkit-scrollbar{width:5px}
+  .log::-webkit-scrollbar-thumb{background:rgba(150,185,235,.16);border-radius:5px}
+  .logLine{display:flex;gap:7px;padding:2px 0;border-bottom:1px solid rgba(145,180,235,.05)}
+  .logLine b{flex:0 0 auto;color:var(--dim2);font-weight:400}
+  .logLine span{color:var(--dim)}
+  .logLine.good span{color:var(--mint)}
+  .logLine.bad span{color:var(--rose)}
+  .logLine.info span{color:var(--cyan)}
+  .logEmpty{margin:0;color:var(--dim2);font-family:var(--sans);font-size:10px;line-height:1.6;letter-spacing:.02em}
+  .footNote{margin:0;padding:0 2px 2px;font-family:var(--mono);font-size:8px;letter-spacing:.04em;color:var(--dim2);white-space:nowrap}
+
+  /* ---------- center ---------- */
+  .center{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}
+  .viewport{
+    position:relative;flex:1 1 auto;min-height:0;padding:0;overflow:hidden;
+    background:
+      radial-gradient(700px 400px at 20% 80%, rgba(159,232,255,.04), transparent 60%),
+      radial-gradient(600px 380px at 80% 10%, rgba(182,156,255,.045), transparent 60%),
+      #04070e;
+  }
+  #stage{position:absolute;inset:0;display:block;width:100%;height:100%}
+  .vpTop{
+    position:absolute;top:0;left:0;right:0;z-index:2;display:flex;justify-content:space-between;gap:10px;
+    padding:10px 12px;pointer-events:none;font-family:var(--mono);font-size:8.5px;letter-spacing:.06em;
+    color:rgba(150,175,215,.62);text-transform:uppercase;
+  }
+  .vpTop b{color:var(--cyan);font-weight:400}
   .banner{
-    position:fixed;left:50%;top:74px;transform:translateX(-50%);z-index:5;
-    padding:7px 14px;border-radius:999px;border:1px solid rgba(255,212,121,.35);
-    background:rgba(8,11,20,.88);color:#ffe7b8;font-size:9px;letter-spacing:.14em;
-    text-transform:uppercase;white-space:nowrap;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    position:absolute;left:50%;top:32px;transform:translateX(-50%);z-index:4;max-width:calc(100% - 32px);
+    padding:6px 12px;border-radius:999px;border:1px solid rgba(255,212,121,.35);
+    background:rgba(8,11,20,.9);color:#ffe7b8;font-size:8.5px;letter-spacing:.1em;
+    text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
   }
   .banner[hidden]{display:none}
-
-  .hint{
-    position:fixed;left:0;right:0;bottom:14px;z-index:2;margin:0;text-align:center;
-    font-size:10px;letter-spacing:.13em;color:rgba(150,175,215,.42);pointer-events:none;
+  .vpHint{
+    position:absolute;left:12px;bottom:10px;z-index:2;padding:5px 9px;border-radius:6px;
+    background:rgba(8,12,21,.8);border:1px solid var(--line);font-family:var(--mono);font-size:8.5px;
+    color:var(--dim);letter-spacing:.04em;pointer-events:none;
   }
-  .back{position:fixed;left:18px;bottom:12px;z-index:4;color:rgba(150,175,215,.5);font-size:10px;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;transition:color .2s}
-  .back:hover{color:var(--ink)}
-  .back:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+  .vpHint[hidden]{display:none}
 
+  .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .metric{
+    border:1px solid var(--line);border-radius:10px;background:rgba(9,14,25,.7);padding:8px 10px;min-width:0;
+  }
+  .metric span{display:block;font-size:8px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .metric b{display:block;margin-top:3px;font-family:var(--mono);font-size:17px;font-weight:400;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .metric em{display:block;font-style:normal;font-family:var(--mono);font-size:7.5px;color:var(--dim2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .metric b.up{color:var(--mint)}
+  .metric b.small{font-size:13px}
+
+  .chartCard{flex:0 0 146px;min-height:0;padding:10px 12px 8px;display:flex;flex-direction:column}
+  .chartCard .cardHead{margin-bottom:4px}
+  .chartTools{display:flex;align-items:center;gap:10px}
+  .legendItem{display:inline-flex;align-items:center;gap:4px;font-size:7.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim2)}
+  .legendItem i{width:7px;height:2px;border-radius:2px;display:inline-block}
+  .legendItem i.best{background:var(--cyan)}
+  .legendItem i.mean{background:var(--violet);opacity:.7}
+  .legendItem i.base{background:var(--dim2)}
+  #spark{display:block;width:100%;height:0;flex:1 1 auto;min-height:0}
+
+  /* ---------- model / telemetry ---------- */
+  .teamTabs{display:flex;gap:4px;margin:0 0 7px}
+  .teamTabs[hidden]{display:none}
+  .teamTabs button{
+    flex:1;padding:4px 7px;font-size:8px;letter-spacing:.1em;text-transform:uppercase;border-radius:6px;
+    background:transparent;border:1px solid var(--line);color:var(--dim);
+  }
+  .teamTabs button.on{background:rgba(143,240,207,.12);border-color:rgba(143,240,207,.4);color:#fff}
+  .teamTabs button[data-team="1"].on{background:rgba(255,159,199,.12);border-color:rgba(255,159,199,.45);color:#fff}
+  .modelMeta{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+  .modelMeta div{border:1px solid rgba(145,180,235,.09);border-radius:6px;padding:4px 6px;min-width:0}
+  .modelMeta span{display:block;font-size:7px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim2)}
+  .modelMeta b{display:block;margin-top:2px;font-family:var(--mono);font-size:10px;font-weight:400;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  canvas#net{display:block;width:100%;height:142px}
+  .legend{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:7px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim2)}
+  .btnRow{display:grid;grid-template-columns:1fr 1fr auto;gap:5px;margin-top:8px}
+  .btnRow button{
+    background:rgba(120,160,220,.06);border:1px solid var(--line);border-radius:7px;padding:6px 6px;
+    font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);
+  }
+  .btnRow button:hover{color:var(--ink);border-color:var(--line2)}
+  .btnRow button.on{background:rgba(255,212,121,.1);border-color:rgba(255,212,121,.4);color:#ffe7b8}
+
+  .sensors{margin:0 0 6px}
+  .sensor{display:grid;grid-template-columns:66px minmax(0,1fr) 34px;align-items:center;gap:7px;padding:2.5px 0;font-family:var(--mono);font-size:7.5px;color:var(--dim)}
+  .sensor span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em;text-transform:uppercase}
+  .sensor .track{height:3px;background:rgba(150,185,235,.13);border-radius:3px;overflow:hidden}
+  .sensor .track i{display:block;height:100%;width:0;background:var(--cyan);border-radius:3px;transition:width .15s linear}
+  .sensor .track i.neg{background:var(--violet)}
+  .sensor b{font-weight:400;color:var(--ink);text-align:right;font-size:8px}
+  .outRow{display:grid;grid-template-columns:46px minmax(0,1fr) 34px;align-items:center;gap:7px;padding:3px 0;font-family:var(--mono);font-size:7.5px;color:var(--dim);text-transform:uppercase}
+  .outRow .track{height:3px;background:rgba(150,185,235,.13);border-radius:3px;overflow:hidden}
+  .outBar{height:3px;background:rgba(150,185,235,.13);border-radius:3px;overflow:hidden}
+  .outBar i{display:block;height:100%;width:0;background:var(--gold);border-radius:3px;transition:width .15s linear}
+  .outRow b{font-weight:400;color:var(--ink);text-align:right;font-size:8px}
+
+  .testBig{display:flex;align-items:baseline;justify-content:space-between;gap:4px;margin:2px 0 3px}
+  .testBig b{font-family:var(--mono);font-size:24px;font-weight:300;line-height:1}
+  .testBig span{font-size:7px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim2);white-space:nowrap}
+  .testBig i{font-style:normal;font-size:8px;color:var(--dim2);margin:0 2px}
+  .testBig b#testBase{color:var(--dim)}
+  .testNote{margin:2px 0 8px;font-size:8.5px;line-height:1.45;color:var(--dim2)}
+  .testMini .primary{padding:7px 8px;font-size:8.5px}
+
+  /* ---------- pages ---------- */
+  .page{height:100%;overflow:auto;padding:24px 24px 48px}
+  .pageHead{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;max-width:1180px;margin:0 auto 18px}
+  .kicker{margin:0 0 6px;font-size:8px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim2)}
+  .page h1{margin:0 0 6px;font-size:clamp(26px,3.4vw,34px);font-weight:300;letter-spacing:-.01em}
+  .sub{margin:0;max-width:62ch;font-size:11.5px;line-height:1.65;color:var(--dim)}
+  .pageActions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .pageActions .primary{padding:9px 14px}
+  .evalGrid{display:grid;grid-template-columns:1.3fr .7fr;gap:12px;max-width:1180px;margin:0 auto}
+  .evalTableCard{grid-column:1/-1}
+  .method{grid-column:1/-1}
+  .compRow{display:grid;grid-template-columns:92px minmax(0,1fr) 52px;align-items:center;gap:10px;margin:10px 0;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+  .compRow b{font-family:var(--mono);font-size:13px;font-weight:400;color:var(--ink);text-align:right}
+  .comp{height:10px;border-radius:5px;background:rgba(150,185,235,.1);overflow:hidden}
+  .comp i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,rgba(143,240,207,.5),var(--mint));transition:width .5s ease}
+  .comp.base i{background:linear-gradient(90deg,rgba(139,160,191,.35),var(--dim2))}
+  .evalStats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  .evalStats div{min-width:0}
+  .evalStats span{display:block;font-size:7.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim2)}
+  .evalStats b{display:block;margin-top:3px;font-family:var(--mono);font-size:16px;font-weight:400;white-space:nowrap}
+  .evalStats em{display:block;margin-top:2px;font-style:normal;font-size:8px;color:var(--dim2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .evalSide .kv{padding:6px 0;border-bottom:1px solid rgba(145,180,235,.06)}
+  .evalSide .kv:last-of-type{border-bottom:0}
+  .note{margin:10px 0 0;font-size:9.5px;line-height:1.6;color:var(--dim2)}
+  .tableWrap{max-height:340px;overflow:auto}
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:9.5px}
+  th,td{text-align:right;padding:6px 8px;border-bottom:1px solid rgba(145,180,235,.07);white-space:nowrap}
+  th{position:sticky;top:0;background:rgba(8,12,20,.96);color:var(--dim2);font-weight:400;font-size:7.5px;letter-spacing:.1em;text-transform:uppercase}
+  td:first-child,th:first-child{text-align:left;color:var(--dim)}
+  td.ok{color:var(--mint)}
+  td.no{color:var(--rose)}
+  .method p{margin:0 0 8px;font-size:10.5px;line-height:1.65;color:var(--dim)}
+  .method p:last-child{margin-bottom:0}
+  .method b{color:var(--ink);font-weight:500}
+
+  .modelsGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;max-width:1180px;margin:0 auto}
+  .modelCard{display:flex;flex-direction:column;gap:8px}
+  .modelCard .head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .modelCard .head b{font-size:11px;font-weight:500;letter-spacing:.03em;text-transform:capitalize}
+  .modelCard .meta{font-family:var(--mono);font-size:8.5px;line-height:1.6;color:var(--dim2)}
+  .modelCard .meta span{color:var(--dim)}
+  .modelCard .actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}
+  .modelCard .actions button{
+    background:rgba(120,160,220,.06);border:1px solid var(--line);border-radius:6px;padding:5px 7px;
+    font-size:8px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);
+  }
+  .modelCard .actions button:hover{color:var(--ink);border-color:var(--line2)}
+  .modelCard .actions button.danger:hover{color:var(--rose);border-color:rgba(255,159,199,.4)}
+  .empty{
+    grid-column:1/-1;border:1px dashed var(--line2);border-radius:12px;padding:38px 20px;text-align:center;
+    color:var(--dim2);font-size:11px;line-height:1.7;
+  }
+  .empty b{display:block;color:var(--dim);font-size:12px;font-weight:500;margin-bottom:4px}
+
+  /* ---------- feedback ---------- */
   .toast{
-    position:fixed;left:50%;bottom:26px;z-index:9;transform:translate(-50%,10px);
-    padding:9px 16px;border-radius:999px;border:1px solid rgba(159,232,255,.3);
-    background:rgba(6,12,24,.92);font-size:10px;letter-spacing:.14em;text-transform:uppercase;
-    color:var(--ink);opacity:0;transition:opacity .25s ease,transform .25s ease;pointer-events:none;white-space:nowrap;
+    position:fixed;left:50%;bottom:20px;z-index:60;transform:translate(-50%,10px);
+    padding:9px 15px;border-radius:999px;border:1px solid rgba(159,232,255,.3);
+    background:rgba(6,12,24,.94);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--ink);opacity:0;transition:opacity .22s ease,transform .22s ease;pointer-events:none;
+    white-space:nowrap;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis;
   }
   .toast.show{opacity:1;transform:translate(-50%,0)}
 
-  .veil{
-    position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:24px;
-    background:rgba(3,5,11,.78);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
-    transition:opacity .55s ease;
+  /* ---------- responsive ---------- */
+  @media (max-width:1180px){
+    #viewTrain{grid-template-columns:242px minmax(0,1fr) 280px}
   }
-  .veil.gone{opacity:0;pointer-events:none}
-  .sheet{width:min(540px,100%)}
-  .kicker{margin:0 0 14px;font-size:9px;letter-spacing:.34em;text-transform:uppercase;color:var(--dim)}
-  h1{
-    margin:0;font-size:clamp(46px,9vw,86px);font-weight:250;letter-spacing:.14em;line-height:1;
-    background:linear-gradient(100deg,var(--cyan),var(--violet) 75%,#f0e6ff);
-    -webkit-background-clip:text;background-clip:text;color:transparent;
-  }
-  .pitch{margin:16px 0 0;font-size:clamp(18px,2.6vw,23px);font-weight:300;color:var(--ink)}
-  .copy{margin:12px 0 0;font-size:13px;line-height:1.8;color:var(--dim);max-width:50ch}
-  .copy b{font-weight:600}
-  .copy .m{color:var(--mint)}
-  .copy .r{color:var(--rose)}
-  .copy .g{color:var(--gold)}
-  .ctaRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
-  .cta{padding:12px 20px;font-size:11px;letter-spacing:.16em;background:rgba(159,232,255,.1);border-color:rgba(159,232,255,.45);color:#f2fbff}
-  .cta:hover{background:rgba(159,232,255,.18)}
-  .cta2{background:rgba(255,159,199,.07);border-color:rgba(255,159,199,.35)}
-  .cta2:hover{background:rgba(255,159,199,.14);border-color:rgba(255,159,199,.55)}
-  .cta3{background:rgba(255,212,121,.07);border-color:rgba(255,212,121,.35)}
-  .cta3:hover{background:rgba(255,212,121,.15);border-color:rgba(255,212,121,.55)}
-  .fine{margin:16px 0 0;font-size:8.5px;letter-spacing:.18em;text-transform:uppercase;color:#5f7394}
-
-  @media (max-width:899px){
-    .hud{left:12px;right:12px;top:auto;bottom:44px;width:auto;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
-    .panel{padding:10px 12px;min-width:0}
-    .brain{width:150px}
-    canvas#net{height:104px}
-    .spark{display:none}
-    .mut{margin-top:7px}
-    .hint{display:none}
-    .toast{bottom:290px}
-    .banner{top:auto;bottom:250px}
-  }
-  @media (max-width:560px){
-    .bar{padding:14px 16px;gap:8px}
-    .actions{flex:1 1 100%;justify-content:flex-end}
-    button{padding:7px 10px;font-size:9.5px;letter-spacing:.06em}
-    .tabs{padding-right:6px}
+  @media (max-width:980px){
+    .top{gap:10px}
     .brand small{display:none}
-    .genline b{font-size:20px}
-    .brain{width:132px}
-    .rows div{font-size:8.5px;letter-spacing:.08em}
-    .legend{display:none}
-    canvas#net{height:92px}
-    .back{bottom:10px;left:14px}
-    .sheet{padding-bottom:6px}
+    #viewTrain{grid-template-columns:minmax(0,1fr) 280px;grid-template-areas:"center right" "left right";height:auto;overflow:visible}
+    main{height:auto}
+    .rail.left{grid-area:left;overflow:visible}
+    .rail.center{grid-area:center}
+    .rail.right{grid-area:right;overflow:visible}
+    #viewTrain .viewport{height:46vh;min-height:320px}
+    .rail.left .card.grow{min-height:180px;max-height:260px}
+    .page{height:auto;overflow:visible}
   }
-  @media (max-height:560px){
-    .brain{display:none}
-    .hud{grid-template-columns:1fr}
+  @media (max-width:760px){
+    .top{height:auto;flex-wrap:wrap;padding:9px 12px;gap:8px}
+    .views{order:3;width:100%;height:38px;border-top:1px solid var(--line);margin-top:2px}
+    .topRight{margin-left:auto}
+    .status em{display:none}
+    .ghost{padding:6px 8px;font-size:8.5px}
+    main{height:auto}
+    #viewTrain{display:flex;flex-direction:column;height:auto;overflow:visible;padding:10px 10px 28px;gap:10px}
+    .rail{overflow:visible;padding:0}
+    .rail.center{order:-1}
+    #viewTrain .viewport{height:52vh;min-height:300px}
+    .rail.left{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .rail.left .card.grow{grid-column:1/-1;min-height:150px;max-height:230px}
+    .rail.right{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .rail.right .model{grid-row:span 2}
+    .rail.right .testMini{grid-column:2}
+    .metrics{grid-template-columns:1fr 1fr}
+    .chartCard{flex-basis:130px}
+    .page{padding:18px 12px 36px}
+    .evalGrid{grid-template-columns:1fr}
+    .evalTableCard,.method{grid-column:auto}
+    .evalStats{grid-template-columns:1fr 1fr}
+    .pageHead{align-items:flex-start}
+    .pageActions{width:100%}
+    .tableWrap{max-height:300px}
   }
+  @media (max-width:520px){
+    .brand b{font-size:11px;letter-spacing:.18em}
+    .mark{width:26px;height:26px}
+    .viewTab{padding:0 7px;font-size:9px;letter-spacing:.08em}
+    .status b{font-size:8.5px}
+    .rail.left,.rail.right{grid-template-columns:1fr}
+    .rail.right .model{grid-row:auto}
+    .rail.right .testMini{grid-column:auto}
+    .runRow{grid-template-columns:1fr 1fr}
+    .runRow .primary{grid-column:1/-1}
+    .card{padding:11px}
+    .compRow{grid-template-columns:76px minmax(0,1fr) 44px}
+    .testBig b{font-size:20px}
+    .metric b{font-size:15px}
+    canvas#net{height:126px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important;animation:none!important}
+  }
+  .delta.pos{color:var(--mint)}
+  .delta.neg{color:var(--red, #ff8f9f)}
 </style>
 </head>
 <body>
-
-<canvas id="stage" role="img" aria-label="A dark arena. Small triangles fly toward a glowing goal, or prey and hunters chase each other. A panel shows the champion neural network."></canvas>
-
-<div class="bar">
-  <div class="brand">NEURO<small>three experiments in evolution</small></div>
-  <div class="actions">
-    <div class="tabs">
-      <button id="modeReach" class="tab on" type="button">Reach</button>
-      <button id="modeDuel" class="tab" type="button">Duel</button>
-      <button id="modeCollect" class="tab" type="button">Collect</button>
+<header class="top">
+  <div class="brand">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none"><path d="M8 24 16 8l8 16" stroke="#9fe8ff" stroke-width="1.3" opacity=".7"/><circle cx="8" cy="24" r="2.2" fill="#9fe8ff"/><circle cx="16" cy="8" r="2.2" fill="#b69cff"/><circle cx="24" cy="24" r="2.2" fill="#ffd479"/><path d="M10 24h12" stroke="#8ff0cf" stroke-width="1.2" opacity=".5"/></svg>
     </div>
-    <button id="pause" type="button">Pause</button>
-    <button id="speed" type="button">2×</button>
-    <button id="reset" type="button">Reset</button>
-    <button id="save" type="button">Save brain</button>
+    <div><b>NEURO LAB</b><small>neuroevolution workbench</small></div>
   </div>
-</div>
-
-<aside class="hud" aria-label="Evolution stats">
-  <div class="panel">
-    <div class="genline"><span>generation</span><b id="genNum">01</b></div>
-    <div class="rows">
-      <div><span id="lab1">best</span><b id="val1">—</b></div>
-      <div><span id="lab2">reached</span><b id="val2">0/36</b></div>
-      <div><span id="lab3">last avg</span><b id="val3">—</b></div>
-    </div>
-    <canvas id="spark" class="spark" aria-hidden="true"></canvas>
-    <label class="mut"><span>mutation</span><input id="mut" type="range" min="25" max="250" step="5" value="100" aria-label="Mutation strength"><b id="mutVal">1.0×</b></label>
+  <nav class="views" aria-label="Workspace">
+    <button class="viewTab on" data-view="train" type="button">Train</button>
+    <button class="viewTab" data-view="evaluate" type="button">Evaluate</button>
+    <button class="viewTab" data-view="models" type="button">Models <span class="count" id="modelCount">0</span></button>
+  </nav>
+  <div class="topRight">
+    <div class="status" aria-live="polite"><i id="statusDot"></i><b id="statusText">ready</b><em id="statusMeta">seed 20261212 · gen 01</em></div>
+    <a class="ghost" href="../index.html" title="Back to the arcade">Arcade ↗</a>
   </div>
-  <div class="panel brain">
-    <div class="cap"><span id="brainLabel">champion brain</span><b id="brainGen">random</b></div>
-    <div class="teamTabs" id="teamTabs" hidden>
-      <button id="tabPrey" data-team="0" class="on" type="button">prey</button>
-      <button id="tabHunt" data-team="1" type="button">hunters</button>
-    </div>
-    <canvas id="net" role="img" aria-label="Weights of the selected champion neural network"></canvas>
-    <div class="legend"><span>8 → 10 → 2</span><span>100 weights</span></div>
-    <div class="brainBtns">
-      <button id="watch" class="watchBtn" type="button">Watch</button>
-      <button id="share" class="watchBtn" type="button">Share</button>
-    </div>
-  </div>
-</aside>
+</header>
 
-<p class="hint">space pause · 1 2 4 8 speed · m mode · w watch · r reset · e save brain</p>
-<a class="back" href="../index.html">← arcade</a>
+<main>
+  <section id="viewTrain" class="view" aria-label="Training workspace">
+    <aside class="rail left">
+      <section class="card">
+        <div class="cardHead"><h2>Experiment</h2><span class="pill">3 tasks</span></div>
+        <div class="taskGrid">
+          <button class="task on" data-mode="reach" type="button"><b>Reach</b><span>navigate to a goal</span></button>
+          <button class="task" data-mode="duel" type="button"><b>Duel</b><span>prey vs hunters</span></button>
+          <button class="task" data-mode="collect" type="button"><b>Collect</b><span>gather six lights</span></button>
+        </div>
+        <p class="taskCopy" id="taskCopy">A pilot must touch the goal within 6 s. Fitness rewards closing the distance and arriving early.</p>
+      </section>
+
+      <section class="card">
+        <div class="cardHead"><h2>Training setup</h2><button id="newSeed" class="mini" type="button">new seed</button></div>
+        <label class="field"><span>seed</span><input id="seed" type="number" inputmode="numeric" min="1" step="1" value="20261212" aria-label="Random seed"></label>
+        <label class="field"><span>mutation</span><input id="mut" type="range" min="25" max="250" step="5" value="100" aria-label="Mutation strength"><output id="mutVal">1.0×</output></label>
+        <label class="field"><span>elites</span><input id="elite" type="range" min="1" max="6" step="1" value="3" aria-label="Elite count"><output id="eliteVal">3</output></label>
+        <div class="kv"><span>population</span><b id="popInfo">36 pilots</b></div>
+        <div class="kv"><span>network</span><b>8 → 10 → 2</b></div>
+        <div class="kv"><span>parameters</span><b>112</b></div>
+        <div class="runRow">
+          <button id="trainBtn" class="primary" type="button">Start training</button>
+          <button id="stepBtn" class="ghostBtn" type="button" title="Advance one generation">+1 gen</button>
+          <button id="resetBtn" class="ghostBtn" type="button" title="Reset with the current seed">Reset</button>
+        </div>
+        <div class="speedRow"><span>speed</span><button id="speedBtn" type="button">2×</button><span id="seedTag">seed 20261212</span></div>
+      </section>
+
+      <section class="card grow">
+        <div class="cardHead"><h2>Run log</h2><span class="pill" id="logCount">0</span></div>
+        <div class="log" id="log" aria-live="polite"><p class="logEmpty">No runs yet. Start training to log generations.</p></div>
+      </section>
+      <p class="footNote">space pause · s step · e export · no server</p>
+    </aside>
+
+    <div class="rail center">
+      <section class="card viewport" id="viewport">
+        <canvas id="stage" role="img" aria-label="A dark arena. Small triangles fly toward a glowing goal, gather lights, or chase each other. The selected neural network is drawn on the right."></canvas>
+        <div class="vpTop"><span id="vpTask">environment · reach</span><span id="vpGen">gen 01</span></div>
+        <div class="banner" id="banner" role="status" hidden></div>
+        <div class="vpHint" id="vpHint">Paused · press Start</div>
+      </section>
+
+      <section class="metrics" aria-label="Training metrics">
+        <div class="metric"><span>best fitness</span><b id="mBest">—</b><em id="mBestNote">champion</em></div>
+        <div class="metric"><span>mean fitness</span><b id="mMean">—</b><em>population</em></div>
+        <div class="metric"><span>success</span><b id="mSucc">—</b><em id="mSuccNote">this generation</em></div>
+        <div class="metric"><span>diversity</span><b id="mDiv">—</b><em>fitness σ</em></div>
+      </section>
+
+      <section class="card chartCard">
+        <div class="cardHead">
+          <h2>Fitness by generation</h2>
+          <div class="chartTools">
+            <span class="legendItem"><i class="best"></i>best</span>
+            <span class="legendItem"><i class="mean"></i>mean</span>
+            <button id="csvBtn" class="mini" type="button" title="Download metrics as CSV">CSV</button>
+          </div>
+        </div>
+        <canvas id="spark" aria-label="Best and mean fitness history"></canvas>
+      </section>
+    </div>
+
+    <aside class="rail right">
+      <section class="card model">
+        <div class="cardHead"><h2>Best model</h2><span class="pill gold" id="brainGen">random</span></div>
+        <div class="modelMeta">
+          <div><span>fitness</span><b id="modelFit">—</b></div>
+          <div><span>generation</span><b id="modelGen">—</b></div>
+          <div><span>params</span><b>112</b></div>
+        </div>
+        <div class="teamTabs" id="teamTabs" hidden>
+          <button id="teamPrey" class="on" data-team="0" type="button">Prey</button>
+          <button id="teamHunt" data-team="1" type="button">Hunters</button>
+        </div>
+        <canvas id="net" role="img" aria-label="Weights of the selected neural network"></canvas>
+        <div class="legend"><span>8 → 10 → 2</span><span>cyan + · violet −</span></div>
+        <div class="btnRow">
+          <button id="inspectBtn" type="button">Inspect</button>
+          <button id="shareBtn" type="button">Share</button>
+          <button id="exportBtn" type="button" title="Download the model as JSON">JSON</button>
+        </div>
+      </section>
+
+      <section class="card tele">
+        <div class="cardHead"><h2>Live sensors</h2><span class="pill" id="teleTag">leader</span></div>
+        <div id="sensors" class="sensors">
+          <div class="sensor"><span>bearing x</span><div class="track"><i id="s0"></i></div><b id="s0v">0.00</b></div>
+          <div class="sensor"><span>bearing y</span><div class="track"><i id="s1"></i></div><b id="s1v">0.00</b></div>
+          <div class="sensor"><span>distance</span><div class="track"><i id="s2"></i></div><b id="s2v">0.00</b></div>
+          <div class="sensor"><span>velocity x</span><div class="track"><i id="s3"></i></div><b id="s3v">0.00</b></div>
+          <div class="sensor"><span>velocity y</span><div class="track"><i id="s4"></i></div><b id="s4v">0.00</b></div>
+          <div class="sensor"><span>heading sin</span><div class="track"><i id="s5"></i></div><b id="s5v">0.00</b></div>
+          <div class="sensor"><span>heading cos</span><div class="track"><i id="s6"></i></div><b id="s6v">0.00</b></div>
+          <div class="sensor"><span>bias</span><div class="track"><i id="s7"></i></div><b id="s7v">0.00</b></div>
+        </div>
+        <div class="outRow"><span>turn</span><div class="outBar"><i id="outTurn"></i></div><b id="outTurnVal">0.00</b></div>
+        <div class="outRow"><span>thrust</span><div class="outBar"><i id="outThrust"></i></div><b id="outThrustVal">0.00</b></div>
+      </section>
+
+      <section class="card testMini">
+        <div class="cardHead"><h2>Test set</h2><span class="pill" id="testBadge">not run</span></div>
+        <div class="testBig"><b id="testChamp">—</b><span>champion</span><i>vs</i><b id="testBase">—</b><span>random</span></div>
+        <p class="testNote" id="testNote">16 held-out layouts · seeds 1001–1016</p>
+        <button id="goEval" class="primary wide" type="button">Run evaluation</button>
+      </section>
+    </aside>
+  </section>
+
+  <section id="viewEval" class="view page" aria-label="Evaluation report" hidden>
+    <div class="pageHead">
+      <div>
+        <p class="kicker">held-out evaluation</p>
+        <h1>Test report</h1>
+        <p class="sub">Measure the best model on layouts it never trained on, and compare it with an untrained random policy. Same seeds for both.</p>
+      </div>
+      <div class="pageActions">
+        <button id="evalRun" class="primary" type="button">Run test set</button>
+        <button id="evalShare" class="ghost" type="button">Share model</button>
+      </div>
+    </div>
+
+    <div class="evalGrid">
+      <section class="card evalBig">
+        <div class="cardHead"><h2>Success rate</h2><span class="pill" id="evalMode">not run</span></div>
+        <div class="compRow"><span>champion</span><div class="comp"><i id="evalChampBar"></i></div><b id="evalChampPct">—</b></div>
+        <div class="compRow"><span>random policy</span><div class="comp base"><i id="evalBaseBar"></i></div><b id="evalBasePct">—</b></div>
+        <div class="evalStats">
+          <div><span>mean score · champion</span><b id="evalChampScore">—</b><em id="evalChampCI">95% CI</em></div>
+          <div><span>mean score · random</span><b id="evalBaseScore">—</b><em id="evalBaseCI">95% CI</em></div>
+          <div><span>delta success</span><b id="evalDelta">—</b><em>champion − random</em></div>
+        </div>
+      </section>
+
+      <section class="card evalSide">
+        <div class="cardHead"><h2>Protocol</h2></div>
+        <div class="kv"><span>episodes</span><b>16</b></div>
+        <div class="kv"><span>test seeds</span><b>1001–1016</b></div>
+        <div class="kv"><span>success</span><b id="evalSuccessDef">reach the goal</b></div>
+        <div class="kv"><span>baseline</span><b>random weights</b></div>
+        <div class="kv"><span>model</span><b id="evalModel">—</b></div>
+        <p class="note">Test layouts are never used for training. The champion and the baseline face the same seeds. In Duel, the other champion is the opponent.</p>
+      </section>
+
+      <section class="card evalTableCard">
+        <div class="cardHead"><h2>Per episode</h2><div class="chartTools"><span class="legendItem"><i class="best"></i>champion</span><span class="legendItem"><i class="base"></i>random</span></div></div>
+        <div class="tableWrap">
+          <table>
+            <thead><tr><th>seed</th><th>champion</th><th>success</th><th>random</th><th>success</th></tr></thead>
+            <tbody id="evalBody"><tr><td colspan="5" style="text-align:left;color:#617792">No test run yet. Train a model, then run the test set.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card method">
+        <div class="cardHead"><h2>Method</h2><span class="pill">backprop-free</span></div>
+        <p><b>Model.</b> A tiny feed-forward network: 8 senses → 10 tanh units → 2 outputs (turn, thrust). 112 parameters in total.</p>
+        <p><b>Training.</b> Neuroevolution. 36 policies per generation, ranked by fitness, with elitism, tournament selection, uniform crossover and Gaussian mutation. No labels, no gradients, no server.</p>
+        <p><b>Testing.</b> 16 fixed held-out seeds. Success is task-specific: touch the goal, collect a light, or meet the duel survival/tag target.</p>
+      </section>
+    </div>
+  </section>
+
+  <section id="viewModels" class="view page" aria-label="Model registry" hidden>
+    <div class="pageHead">
+      <div>
+        <p class="kicker">model registry</p>
+        <h1>Models</h1>
+        <p class="sub">Saved in this browser. Load a model into the lab, export its JSON, share it, or evaluate it again.</p>
+      </div>
+      <div class="pageActions">
+        <button id="importBtn" class="ghost" type="button">Import JSON</button>
+        <button id="saveModel" class="primary" type="button">Save current</button>
+        <input id="importFile" type="file" accept="application/json,.json" hidden>
+      </div>
+    </div>
+    <div class="modelsGrid" id="modelList"></div>
+  </section>
+</main>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div class="banner" id="banner" role="status" hidden></div>
-
-<div class="veil" id="veil">
-  <div class="sheet">
-    <p class="kicker">experiment 06 · neuroevolution</p>
-    <h1>NEURO</h1>
-    <p class="pitch">Nobody taught them. Not even once.</p>
-    <p class="copy"><b class="m">Reach</b> — 36 pilots learn to touch the light. <b class="r">Duel</b> — 18 prey and 18 hunters evolve against each other. <b class="g">Collect</b> — six lights, one swarm. Each brain has eight senses, ten hidden units and two outputs. They start random. The best pass their weights to the next generation.</p>
-    <div class="ctaRow">
-      <button class="cta" id="begin" type="button">Begin: reach</button>
-      <button class="cta cta2" id="duelBtn" type="button">Prey vs hunters</button>
-      <button class="cta cta3" id="collectBtn" type="button">Collect lights</button>
-    </div>
-    <p class="fine">no training data · no server · 100 weights per brain</p>
-  </div>
-</div>
 
 <script>
 (() => {
@@ -242,35 +618,38 @@ const nctx = netCvs.getContext('2d');
 const sparkCvs = document.getElementById('spark');
 const sctx = sparkCvs.getContext('2d');
 
-const veil = document.getElementById('veil');
-const beginBtn = document.getElementById('begin');
-const duelBtn = document.getElementById('duelBtn');
-const collectBtn = document.getElementById('collectBtn');
-const pauseBtn = document.getElementById('pause');
-const speedBtn = document.getElementById('speed');
-const resetBtn = document.getElementById('reset');
-const saveBtn = document.getElementById('save');
-const genEl = document.getElementById('genNum');
-const lab1 = document.getElementById('lab1');
-const val1 = document.getElementById('val1');
-const lab2 = document.getElementById('lab2');
-const val2 = document.getElementById('val2');
-const lab3 = document.getElementById('lab3');
-const val3 = document.getElementById('val3');
-const brainLabelEl = document.getElementById('brainLabel');
-const brainGenEl = document.getElementById('brainGen');
-const teamTabs = document.getElementById('teamTabs');
-const tabPrey = document.getElementById('tabPrey');
-const tabHunt = document.getElementById('tabHunt');
-const modeReachBtn = document.getElementById('modeReach');
-const modeDuelBtn = document.getElementById('modeDuel');
-const modeCollectBtn = document.getElementById('modeCollect');
-const mutEl = document.getElementById('mut');
-const mutValEl = document.getElementById('mutVal');
-const toastEl = document.getElementById('toast');
-const bannerEl = document.getElementById('banner');
-const watchBtn = document.getElementById('watch');
-const shareBtn = document.getElementById('share');
+const $ = (id) => document.getElementById(id);
+const viewTrain = $('viewTrain'), viewEval = $('viewEval'), viewModels = $('viewModels');
+const viewTabs = Array.from(document.querySelectorAll('.viewTab'));
+const modelCountEl = $('modelCount');
+const statusDot = $('statusDot'), statusText = $('statusText'), statusMeta = $('statusMeta');
+const taskBtns = Array.from(document.querySelectorAll('.task'));
+const taskCopy = $('taskCopy');
+const seedEl = $('seed'), newSeedBtn = $('newSeed'), mutEl = $('mut'), mutValEl = $('mutVal'), popInfo = $('popInfo');
+const eliteEl = $('elite'), eliteValEl = $('eliteVal');
+const trainBtn = $('trainBtn'), stepBtn = $('stepBtn'), resetBtn = $('resetBtn'), speedBtn = $('speedBtn'), seedTag = $('seedTag');
+const logEl = $('log'), logCount = $('logCount');
+const vpTask = $('vpTask'), vpGen = $('vpGen'), bannerEl = $('banner'), vpHint = $('vpHint');
+const mBest = $('mBest'), mMean = $('mMean'), mSucc = $('mSucc'), mDiv = $('mDiv');
+const mBestNote = $('mBestNote'), mSuccNote = $('mSuccNote');
+const toastEl = $('toast');
+const brainGenEl = $('brainGen'), modelFit = $('modelFit'), modelGen = $('modelGen');
+const teamTabs = $('teamTabs'), teamPrey = $('teamPrey'), teamHunt = $('teamHunt');
+const inspectBtn = $('inspectBtn'), shareBtn = $('shareBtn'), exportBtn = $('exportBtn');
+const csvBtn = $('csvBtn'), teleTag = $('teleTag');
+const sensorEls = [], sensorValEls = [];
+for (let i = 0; i < 8; i++) { sensorEls.push($('s' + i)); sensorValEls.push($('s' + i + 'v')); }
+const outTurn = $('outTurn'), outTurnVal = $('outTurnVal'), outThrust = $('outThrust'), outThrustVal = $('outThrustVal');
+const testChamp = $('testChamp'), testBase = $('testBase'), testBadge = $('testBadge'), testNote = $('testNote'), goEval = $('goEval');
+const evalRunBtn = $('evalRun'), evalShareBtn = $('evalShare');
+const evalMode = $('evalMode'), evalChampBar = $('evalChampBar'), evalBaseBar = $('evalBaseBar');
+const evalChampPct = $('evalChampPct'), evalBasePct = $('evalBasePct');
+const evalChampScore = $('evalChampScore'), evalChampCI = $('evalChampCI');
+const evalBaseScore = $('evalBaseScore'), evalBaseCI = $('evalBaseCI');
+const evalDelta = $('evalDelta'), evalSuccessDef = $('evalSuccessDef'), evalModel = $('evalModel');
+const evalBody = $('evalBody');
+const saveModelBtn = $('saveModel'), importBtn = $('importBtn'), importFile = $('importFile');
+const modelListEl = $('modelList');
 
 const TAU = Math.PI * 2;
 const IN = 8, HID = 10, OUT = 2;
@@ -290,11 +669,23 @@ const ORB_COUNT = 6;
 const ORB_R = 34;
 const IMMUNE_T = 1.4;
 const BOUND = 22;
+const EVAL_ARENA = { x0: 0, y0: 0, x1: 960, y1: 600 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const rand = (a, b) => a + Math.random() * (b - a);
 const pad2 = (n) => String(n).padStart(2, '0');
-const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) * 0.62;
+function mulberry32(a) {
+  return function () {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+let runSeed = 20261212;
+let RNG = mulberry32(runSeed);
+const rand = (a, b) => a + RNG() * (b - a);
+const gauss = () => (RNG() + RNG() + RNG() + RNG() - 2) * 0.62;
 
 let W = 0, H = 0, DPR = 1;
 let bg = null;
@@ -308,7 +699,7 @@ let mode = 'reach';
 let showTeam = 0;
 let agents = [];
 let gen = 1;
-let phase = 'intro';       // intro | running | paused | inter
+let phase = 'paused';      // running | paused | inter | showcase
 let speed = 2;
 let acc = 0;
 let simT = 0;
@@ -316,7 +707,6 @@ let interT = 0;
 let last = performance.now();
 let hudT = 0;
 let netT = 0;
-let pausedFrom = 'running';
 let showcase = false;
 let snap = null;
 
@@ -336,23 +726,33 @@ let mutScale = 1;
 let bursts = [];
 let toastTimer = 0;
 
+let eliteN = 3;
+let histMean = [[], []];
+let histSucc = [[], []];
+let histSd = [[], []];
+let lastEval = null;
+let view = 'train';
+let models = [];
+let logN = 0;
+
 const teamRGB = (t) => (t === 0 ? '143,240,207' : '255,159,199');
 const modeTeams = () => (mode === 'duel' ? [0, 1] : [0]);
 const epTime = () => (mode === 'duel' ? EP_DUEL : mode === 'collect' ? EP_COLLECT : EP_REACH);
 
 /* ---------- brains ---------- */
 
-function newBrain() {
+function newBrain(rnd = RNG) {
+  const pick = (a, b) => a + rnd() * (b - a);
   const b = { W1: [], b1: [], W2: [], b2: [] };
   for (let h = 0; h < HID; h++) {
     const row = new Float32Array(IN);
-    for (let i = 0; i < IN; i++) row[i] = rand(-0.9, 0.9);
+    for (let i = 0; i < IN; i++) row[i] = pick(-0.9, 0.9);
     b.W1.push(row);
-    b.b1.push(rand(-0.15, 0.15));
+    b.b1.push(pick(-0.15, 0.15));
   }
   for (let o = 0; o < OUT; o++) {
     const row = new Float32Array(HID);
-    for (let h = 0; h < HID; h++) row[h] = rand(-0.8, 0.8);
+    for (let h = 0; h < HID; h++) row[h] = pick(-0.8, 0.8);
     b.W2.push(row);
     b.b2.push(0);
   }
@@ -368,27 +768,27 @@ function cloneBrain(b) {
   };
 }
 
-function crossover(a, b) {
+function crossover(a, b, rnd = RNG) {
   const out = { W1: [], b1: [], W2: [], b2: [] };
   for (let h = 0; h < HID; h++) {
     const row = new Float32Array(IN);
-    for (let i = 0; i < IN; i++) row[i] = Math.random() < 0.5 ? a.W1[h][i] : b.W1[h][i];
+    for (let i = 0; i < IN; i++) row[i] = rnd() < 0.5 ? a.W1[h][i] : b.W1[h][i];
     out.W1.push(row);
-    out.b1.push(Math.random() < 0.5 ? a.b1[h] : b.b1[h]);
+    out.b1.push(rnd() < 0.5 ? a.b1[h] : b.b1[h]);
   }
   for (let o = 0; o < OUT; o++) {
     const row = new Float32Array(HID);
-    for (let h = 0; h < HID; h++) row[h] = Math.random() < 0.5 ? a.W2[o][h] : b.W2[o][h];
+    for (let h = 0; h < HID; h++) row[h] = rnd() < 0.5 ? a.W2[o][h] : b.W2[o][h];
     out.W2.push(row);
-    out.b2.push(Math.random() < 0.5 ? a.b2[o] : b.b2[o]);
+    out.b2.push(rnd() < 0.5 ? a.b2[o] : b.b2[o]);
   }
   return out;
 }
 
-function mutate(b, scale) {
+function mutate(b, scale, rnd = RNG) {
   const rate = 0.18;
   const sigma = 0.5 * scale;
-  const poke = (v) => (Math.random() < rate ? clamp(v + gauss() * sigma, -3.5, 3.5) : v);
+  const poke = (v) => (rnd() < rate ? clamp(v + (rnd() + rnd() + rnd() + rnd() - 2) * 0.62 * sigma, -3.5, 3.5) : v);
   for (let h = 0; h < HID; h++) {
     const row = b.W1[h];
     for (let i = 0; i < IN; i++) row[i] = poke(row[i]);
@@ -417,17 +817,18 @@ function newAgent(brain, team) {
   };
 }
 
-function resetAgents() {
+function resetAgents(rnd = RNG) {
+  const rr = (a, b) => a + rnd() * (b - a);
   for (const a of agents) {
     const base = mode === 'duel' ? (a.team === 0 ? preyStart : hunterStart) : start;
     const spread = mode === 'duel' ? 74 : 15;
-    const ang = rand(0, TAU);
-    const r = rand(0, spread);
+    const ang = rr(0, TAU);
+    const r = rr(0, spread);
     a.x = clamp(base.x + Math.cos(ang) * r, arena.x0 + 4, arena.x1 - 4);
     a.y = clamp(base.y + Math.sin(ang) * r, arena.y0 + 4, arena.y1 - 4);
     a.vx = 0;
     a.vy = 0;
-    a.a = rand(0, TAU);
+    a.a = rr(0, TAU);
     a.startDist = Math.hypot(goal.x - a.x, goal.y - a.y);
     a.minDist = mode === 'duel' ? 9999 : a.startDist;
     a.reachedAt = -1;
@@ -441,35 +842,37 @@ function resetAgents() {
   }
 }
 
-function placeField() {
+function placeField(rnd = RNG) {
+  const rr = (a, b) => a + rnd() * (b - a);
   const cx = (arena.x0 + arena.x1) / 2;
   const cy = (arena.y0 + arena.y1) / 2;
   const rx = (arena.x1 - arena.x0) * 0.32;
   const ry = (arena.y1 - arena.y0) * 0.32;
-  const a1 = rand(0, TAU);
-  const a2 = a1 + Math.PI + rand(-0.8, 0.8);
+  const a1 = rr(0, TAU);
+  const a2 = a1 + Math.PI + rr(-0.8, 0.8);
   goal.x = clamp(cx + Math.cos(a2) * rx, arena.x0 + 20, arena.x1 - 20);
   goal.y = clamp(cy + Math.sin(a2) * ry, arena.y0 + 20, arena.y1 - 20);
   start.x = clamp(cx + Math.cos(a1) * rx, arena.x0 + 20, arena.x1 - 20);
   start.y = clamp(cy + Math.sin(a1) * ry, arena.y0 + 20, arena.y1 - 20);
 
-  const ang = rand(0, TAU);
+  const ang = rr(0, TAU);
   const px = cx + Math.cos(ang) * rx * 1.02;
   const py = cy + Math.sin(ang) * ry * 1.02;
   preyStart.x = clamp(px, arena.x0 + 30, arena.x1 - 30);
   preyStart.y = clamp(py, arena.y0 + 30, arena.y1 - 30);
   hunterStart.x = clamp(cx * 2 - px, arena.x0 + 30, arena.x1 - 30);
   hunterStart.y = clamp(cy * 2 - py, arena.y0 + 30, arena.y1 - 30);
-  if (mode === 'collect') placeOrbs();
+  if (mode === 'collect') placeOrbs(rnd);
 }
 
-function placeOrbs() {
+function placeOrbs(rnd = RNG) {
+  const rr = (a, b) => a + rnd() * (b - a);
   orbs = [];
   for (let i = 0; i < ORB_COUNT; i++) {
     let x = arena.x0 + 40, y = arena.y0 + 40, ok = false;
     for (let t = 0; t < 24 && !ok; t++) {
-      x = rand(arena.x0 + 30, arena.x1 - 30);
-      y = rand(arena.y0 + 30, arena.y1 - 30);
+      x = rr(arena.x0 + 30, arena.x1 - 30);
+      y = rr(arena.y0 + 30, arena.y1 - 30);
       ok = Math.hypot(x - start.x, y - start.y) > 90;
       if (ok) {
         for (const o of orbs) {
@@ -696,27 +1099,40 @@ function finishGeneration() {
   for (const t of modeTeams()) {
     const team = agents.filter((a) => a.team === t).sort((p, q) => q.fit - p.fit);
     const top = team[0];
+    const fits = team.map((a) => a.fit);
+    const mean = fits.reduce((s, v) => s + v, 0) / team.length;
+    const sd = Math.sqrt(fits.reduce((s, v) => s + (v - mean) * (v - mean), 0) / team.length);
+    const rate = team.filter(successOf).length / team.length;
     champion[t] = cloneBrain(top.brain);
     championFit[t] = top.fit;
     championGen[t] = gen;
     if (bestEver[t] == null || top.fit > bestEver[t]) bestEver[t] = top.fit;
-    lastAvg[t] = team.reduce((s, a) => s + a.fit, 0) / team.length;
+    lastAvg[t] = mean;
     history[t].push(top.fit);
-    if (history[t].length > 90) history[t].shift();
+    histMean[t].push(mean);
+    histSucc[t].push(rate);
+    histSd[t].push(sd);
+    for (const arr of [history[t], histMean[t], histSucc[t], histSd[t]]) {
+      if (arr.length > 90) arr.shift();
+    }
+    logLine('g' + pad2(gen), mode === 'duel'
+      ? (t === 0 ? 'prey' : 'hunters') + ' · best ' + Math.round(top.fit) + ' · mean ' + Math.round(mean) + ' · survive/tag ' + Math.round(rate * 100) + '%'
+      : 'best ' + Math.round(top.fit) + ' · mean ' + Math.round(mean) + ' · success ' + Math.round(rate * 100) + '% · σ ' + Math.round(sd), t === showTeam ? 'good' : '');
   }
 
   hitsCount = agents.filter((a) => a.reachedAt >= 0).length;
   netBrain = champion[showTeam] || netBrain;
+  lastEval = null;
 
   drawNet();
   drawSpark();
-  updateHud();
+  updateUI();
 }
 
-function pickParent(pool) {
+function pickParent(pool, rnd = RNG) {
   let best = null;
   for (let i = 0; i < 3; i++) {
-    const c = pool[(Math.random() * pool.length) | 0];
+    const c = pool[(rnd() * pool.length) | 0];
     if (!best || c.fit > best.fit) best = c;
   }
   return best;
@@ -730,7 +1146,7 @@ function evolveAndStart() {
   const next = [];
   for (const t of modeTeams()) {
     const size = mode === 'duel' ? TEAM_SIZE : POP;
-    const elite = mode === 'duel' ? 2 : 4;
+    const elite = Math.min(eliteN, size);
     for (let i = 0; i < elite; i++) next.push(newAgent(cloneBrain(ranked[t][i].brain), t));
     let made = elite;
     while (made < size) {
@@ -753,10 +1169,11 @@ function evolveAndStart() {
   collected = 0;
   acc = 0;
   phase = 'running';
-  updateHud();
+  updateUI();
 }
 
 function startRun() {
+  RNG = mulberry32(runSeed);
   agents = [];
   if (mode === 'duel') {
     for (let i = 0; i < TEAM_SIZE; i++) agents.push(newAgent(newBrain(), 0));
@@ -772,6 +1189,10 @@ function startRun() {
   bestEver = [null, null];
   lastAvg = [null, null];
   history = [[], []];
+  histMean = [[], []];
+  histSucc = [[], []];
+  histSd = [[], []];
+  lastEval = null;
   hitsCount = 0;
   tagsNow = 0;
   collected = 0;
@@ -781,27 +1202,33 @@ function startRun() {
   netBrain = agents[0].brain;
   simT = 0;
   acc = 0;
-  phase = 'running';
+  phase = 'paused';
   placeField();
   resetAgents();
-  pauseBtn.textContent = 'Pause';
-  pauseBtn.classList.remove('on');
   showcase = false;
   snap = null;
   bannerEl.hidden = true;
-  watchBtn.textContent = 'Watch';
-  watchBtn.classList.remove('on');
-  syncTabs();
-  updateHud();
+  inspectBtn.textContent = 'Inspect';
+  inspectBtn.classList.remove('on');
+  syncModeUI();
+  updateUI();
   drawNet();
   drawSpark();
 }
 
+const teamName = (t) => (mode === 'duel' ? (t === 0 ? 'prey' : 'hunters') : 'pilots');
+const teamLabel = (t) => (mode === 'duel' ? (t === 0 ? 'prey' : 'hunter') : 'pilot');
+
+function successOf(a) {
+  if (mode === 'reach') return a.reachedAt >= 0;
+  if (mode === 'collect') return a.orbs > 0;
+  return a.team === 0 ? a.tags === 0 : a.tags > 0;
+}
+
 function updateBanner() {
   if (!showcase) return;
-  const team = mode === 'duel' ? (showTeam === 0 ? 'prey' : 'hunter') : 'pilot';
   const extra = mode === 'duel' ? ' · ' + tagsNow + ' tags' : mode === 'collect' ? ' · ' + collected + ' orbs' : '';
-  bannerEl.textContent = 'Showcase · ' + team + ' champion · gen ' + pad2(championGen[showTeam]) + extra;
+  bannerEl.textContent = 'Inspection · ' + teamLabel(showTeam) + ' model · gen ' + pad2(championGen[showTeam]) + extra;
 }
 
 function showcaseEpisode() {
@@ -824,7 +1251,7 @@ function showcaseEpisode() {
 }
 
 function startShowcase() {
-  if (phase === 'intro') return;
+  if (showcase) return;
   if (!champion[0] || (mode === 'duel' && !champion[1])) {
     toast('Train one generation first');
     return;
@@ -834,21 +1261,20 @@ function startShowcase() {
   phase = 'showcase';
   acc = 0;
   netT = 0;
-  pauseBtn.textContent = 'Pause';
-  pauseBtn.classList.remove('on');
   bannerEl.hidden = false;
-  watchBtn.textContent = 'Stop';
-  watchBtn.classList.add('on');
+  inspectBtn.textContent = 'Stop';
+  inspectBtn.classList.add('on');
   showcaseEpisode();
-  updateHud();
+  updateUI();
+  logLine('model', 'inspection started · ' + teamLabel(showTeam) + ' gen ' + pad2(championGen[showTeam]), 'info');
 }
 
 function stopShowcase() {
   if (!showcase) return;
   showcase = false;
   bannerEl.hidden = true;
-  watchBtn.textContent = 'Watch';
-  watchBtn.classList.remove('on');
+  inspectBtn.textContent = 'Inspect';
+  inspectBtn.classList.remove('on');
   if (snap) {
     agents = snap.agents;
     simT = snap.simT;
@@ -857,20 +1283,16 @@ function stopShowcase() {
     tagsNow = snap.tagsNow;
     hitsCount = snap.hitsCount;
     collected = snap.collected;
-    phase = snap.phase;
+    phase = snap.phase === 'showcase' ? 'paused' : snap.phase;
     snap = null;
   } else {
-    phase = 'running';
+    phase = 'paused';
   }
-  pausedFrom = 'running';
-  const paused = phase === 'paused';
-  pauseBtn.textContent = paused ? 'Resume' : 'Pause';
-  pauseBtn.classList.toggle('on', paused);
   netBrain = champion[showTeam] || netBrain;
-  syncTabs();
+  syncModeUI();
   drawNet();
   drawSpark();
-  updateHud();
+  updateUI();
 }
 
 function stepShowcase(dt) {
@@ -882,41 +1304,74 @@ function stepShowcase(dt) {
 
 function setMode(m, silent) {
   if (m === mode) return;
+  if (evaluating) { toast('Test run in progress'); return; }
+  if (showcase) stopShowcase();
   mode = m;
   startRun();
+  syncModeUI();
   if (!silent) {
+    logLine('task', 'switched to ' + m + ' · seed ' + runSeed, 'info');
     toast(m === 'duel' ? 'Duel · 18 prey vs 18 hunters' :
-      m === 'collect' ? 'Collect · six lights, 36 pilots' : 'Reach · 36 pilots, one goal');
+      m === 'collect' ? 'Collect · six lights, 36 pilots' : 'Reach · one goal, 36 pilots');
   }
 }
 
-function syncTabs() {
-  modeReachBtn.classList.toggle('on', mode === 'reach');
-  modeDuelBtn.classList.toggle('on', mode === 'duel');
-  modeCollectBtn.classList.toggle('on', mode === 'collect');
+function syncModeUI() {
+  for (const b of taskBtns) b.classList.toggle('on', b.dataset.mode === mode);
   teamTabs.hidden = mode !== 'duel';
-  tabPrey.classList.toggle('on', showTeam === 0);
-  tabHunt.classList.toggle('on', showTeam === 1);
-  brainLabelEl.textContent = mode === 'duel' ? (showTeam === 0 ? 'prey brain' : 'hunter brain') : 'champion brain';
+  teamPrey.classList.toggle('on', showTeam === 0);
+  teamHunt.classList.toggle('on', showTeam === 1);
+  popInfo.textContent = mode === 'duel' ? '18 prey + 18 hunters' : '36 pilots';
+  taskCopy.textContent = mode === 'reach'
+    ? 'A pilot must touch the goal within 6 s. Fitness rewards closing the distance and arriving early.'
+    : mode === 'collect'
+      ? 'Six lights respawn across the arena. Fitness rewards pickups and staying near the next light.'
+      : '18 prey and 18 hunters co-evolve. Prey score by surviving; hunters score by tagging.';
+  vpTask.textContent = 'environment · ' + mode + (mode === 'duel' ? ' · ' + teamName(showTeam) : '');
 }
 
 function toggleTeam(t) {
   if (mode !== 'duel') return;
+  if (evaluating) { toast('Test run in progress'); return; }
   showTeam = t;
   const lead = findLead(t);
   netBrain = champion[t] || (lead && lead.brain) || netBrain;
-  syncTabs();
+  lastEval = null;
+  syncModeUI();
   drawNet();
   drawSpark();
-  updateHud();
+  updateUI();
   updateBanner();
+}
+
+function setView(v) {
+  if (v === view) {
+    if (v === 'models') renderModels();
+    if (v === 'evaluate') renderEval();
+    return;
+  }
+  if (view === 'train' && (phase === 'running' || phase === 'inter')) {
+    phase = 'paused';
+    acc = 0;
+  }
+  if (showcase && v !== 'train') stopShowcase();
+  view = v;
+  viewTrain.hidden = v !== 'train';
+  viewEval.hidden = v !== 'evaluate';
+  viewModels.hidden = v !== 'models';
+  for (const b of viewTabs) b.classList.toggle('on', b.dataset.view === v);
+  if (v === 'train') requestAnimationFrame(() => { resize(); updateUI(); });
+  if (v === 'evaluate') renderEval();
+  if (v === 'models') renderModels();
+  updateUI();
 }
 
 /* ---------- sizing ---------- */
 
 function resize() {
-  W = innerWidth;
-  H = innerHeight;
+  const box = cvs.parentElement;
+  W = Math.max(1, box.clientWidth);
+  H = Math.max(1, box.clientHeight);
   DPR = Math.min(2, devicePixelRatio || 1);
   cvs.width = Math.round(W * DPR);
   cvs.height = Math.round(H * DPR);
@@ -924,15 +1379,10 @@ function resize() {
   cvs.style.height = H + 'px';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
-  arena.x0 = 34;
-  arena.y0 = 88;
-  if (W >= 900) {
-    arena.x1 = W - 252;
-    arena.y1 = H - 34;
-  } else {
-    arena.x1 = W - 34;
-    arena.y1 = H - 250;
-  }
+  arena.x0 = 22;
+  arena.y0 = 34;
+  arena.x1 = W - 22;
+  arena.y1 = H - 22;
   arena.x1 = Math.max(arena.x0 + 120, arena.x1);
   arena.y1 = Math.max(arena.y0 + 120, arena.y1);
 
@@ -1254,120 +1704,191 @@ function drawSpark() {
   sctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   sctx.clearRect(0, 0, w, h);
 
-  const rgb = mode === 'reach' ? '159,232,255' : mode === 'collect' ? '255,212,121' : teamRGB(showTeam);
-  const data = history[showTeam] || [];
-
-  sctx.strokeStyle = 'rgba(150,185,235,.35)';
+  sctx.strokeStyle = 'rgba(150,185,235,.07)';
   sctx.lineWidth = 1;
-  sctx.beginPath();
-  sctx.moveTo(0, h - 1);
-  sctx.lineTo(w, h - 1);
-  sctx.stroke();
-
-  if (data.length < 2) {
-    sctx.setLineDash([2, 5]);
-    sctx.strokeStyle = 'rgba(150,185,235,.22)';
+  for (let i = 1; i <= 3; i++) {
+    const y = Math.round((h / 4) * i) + 0.5;
     sctx.beginPath();
-    sctx.moveTo(0, h - 14);
-    sctx.lineTo(w, h - 14);
+    sctx.moveTo(0, y);
+    sctx.lineTo(w, y);
     sctx.stroke();
-    sctx.setLineDash([]);
+  }
+
+  const best = history[showTeam] || [];
+  const mean = histMean[showTeam] || [];
+  if (best.length < 2) {
+    sctx.fillStyle = 'rgba(150,175,215,.35)';
+    sctx.font = '9px ui-monospace, monospace';
+    sctx.textAlign = 'center';
+    sctx.fillText(showcase ? 'no training history' : 'waiting for generation 1', w / 2, h / 2 + 3);
     return;
   }
 
   let min = Infinity, max = -Infinity;
-  for (const v of data) {
+  for (const v of best.concat(mean)) {
     if (v < min) min = v;
     if (v > max) max = v;
   }
-  const span = max - min;
-  const flat = span < 1;
-  const pts = data.map((v, i) => [
-    (i / (data.length - 1)) * w,
-    flat ? h / 2 : h - 4 - ((v - min) / span) * (h - 10),
-  ]);
+  const span = Math.max(1, max - min);
+  const px = (i, n) => (i / (n - 1)) * (w - 2) + 1;
+  const py = (v) => h - 5 - ((v - min) / span) * (h - 12);
 
+  sctx.setLineDash([3, 4]);
+  sctx.strokeStyle = 'rgba(182,156,255,.55)';
+  sctx.lineWidth = 1.1;
+  sctx.beginPath();
+  mean.forEach((v, i) => (i ? sctx.lineTo(px(i, mean.length), py(v)) : sctx.moveTo(px(i, mean.length), py(v))));
+  sctx.stroke();
+  sctx.setLineDash([]);
+
+  const pts = best.map((v, i) => [px(i, best.length), py(v)]);
   sctx.beginPath();
   sctx.moveTo(0, h);
   for (const [x, y] of pts) sctx.lineTo(x, y);
   sctx.lineTo(w, h);
   sctx.closePath();
   const g = sctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, 'rgba(' + rgb + ',.22)');
-  g.addColorStop(1, 'rgba(' + rgb + ',0)');
+  g.addColorStop(0, 'rgba(159,232,255,.2)');
+  g.addColorStop(1, 'rgba(159,232,255,0)');
   sctx.fillStyle = g;
   sctx.fill();
 
   sctx.beginPath();
   sctx.moveTo(pts[0][0], pts[0][1]);
   for (let i = 1; i < pts.length; i++) sctx.lineTo(pts[i][0], pts[i][1]);
-  sctx.strokeStyle = 'rgba(' + rgb + ',.95)';
-  sctx.lineWidth = 1.4;
+  sctx.strokeStyle = 'rgba(159,232,255,.92)';
+  sctx.lineWidth = 1.5;
   sctx.stroke();
 
   const lastPt = pts[pts.length - 1];
   sctx.fillStyle = '#ffd479';
   sctx.beginPath();
-  sctx.arc(lastPt[0], lastPt[1], 2.4, 0, TAU);
+  sctx.arc(lastPt[0], lastPt[1], 2.2, 0, TAU);
   sctx.fill();
+
+  sctx.fillStyle = 'rgba(150,175,215,.5)';
+  sctx.font = '8px ui-monospace, monospace';
+  sctx.textAlign = 'left';
+  sctx.fillText(String(Math.round(min)), 2, h - 2);
+  sctx.textAlign = 'right';
+  sctx.fillText(String(Math.round(max)), w - 2, 9);
 }
 
-function updateHud() {
-  if (showcase) {
-    genEl.textContent = pad2(gen);
-    lab1.textContent = 'training';
-    val1.textContent = 'paused';
-    lab2.textContent = 'champion';
-    val2.textContent = 'gen ' + pad2(championGen[showTeam]);
-    lab3.textContent = mode === 'duel' ? 'team' : 'mode';
-    val3.textContent = mode === 'duel' ? (showTeam === 0 ? 'prey' : 'hunters') : 'reach';
-    updateBanner();
-    return;
+function fmtNum(v) {
+  if (v == null || !isFinite(v)) return '—';
+  return Math.abs(v) >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10);
+}
+function pct(v) {
+  return v == null || !isFinite(v) ? '—' : Math.round(v * 100) + '%';
+}
+function logLine(tag, msg, kind) {
+  const empty = logEl.querySelector('.logEmpty');
+  if (empty) empty.remove();
+  const line = document.createElement('div');
+  line.className = 'logLine' + (kind ? ' ' + kind : '');
+  const b = document.createElement('b');
+  b.textContent = tag;
+  const s = document.createElement('span');
+  s.textContent = msg;
+  line.append(b, s);
+  logEl.appendChild(line);
+  while (logEl.children.length > 80) logEl.firstElementChild.remove();
+  logN += 1;
+  logCount.textContent = String(logN);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function updateTelemetry(a) {
+  for (let i = 0; i < 8; i++) {
+    const v = a ? a.inp[i] : 0;
+    sensorEls[i].style.width = Math.min(100, Math.abs(v) * 100).toFixed(1) + '%';
+    sensorEls[i].classList.toggle('neg', v < 0);
+    sensorValEls[i].textContent = v.toFixed(2);
   }
-  genEl.textContent = pad2(gen);
+  const turn = a ? a.out[0] : 0;
+  const thrust = a ? a.out[1] : 0;
+  outTurn.style.width = Math.min(100, Math.abs(turn) * 100).toFixed(1) + '%';
+  outThrust.style.width = Math.min(100, Math.abs(thrust) * 100).toFixed(1) + '%';
+  outTurnVal.textContent = turn.toFixed(2);
+  outThrustVal.textContent = thrust.toFixed(2);
+}
 
-  if (mode === 'reach') {
-    const lead = findLead(0);
-    let best = bestEver[0] || 0;
-    if (phase === 'running' && lead && lead.fit > best) best = lead.fit;
-    const hits = phase === 'running' ? agents.filter((a) => a.reachedAt >= 0).length : hitsCount;
+function updateUI() {
+  const t = showTeam;
+  const inspecting = phase === 'showcase';
+  const running = phase === 'running';
+  statusText.textContent = inspecting ? 'inspecting' : running ? 'training' : phase === 'inter' ? 'evolving' : 'paused';
+  statusDot.className = inspecting ? 'pause' : running ? 'run' : phase === 'inter' ? 'eval' : 'pause';
+  statusMeta.textContent = inspecting ? 'model gen ' + pad2(championGen[t]) + ' · seed ' + runSeed : 'seed ' + runSeed + ' · gen ' + pad2(gen);
+  trainBtn.textContent = inspecting ? 'Stop' : running ? 'Pause' : (gen > 1 || simT > 0.1) ? 'Resume' : 'Start';
+  trainBtn.classList.toggle('on', running);
+  stepBtn.disabled = inspecting;
+  inspectBtn.textContent = inspecting ? 'Stop' : 'Inspect';
+  inspectBtn.classList.toggle('on', inspecting);
+  vpGen.textContent = inspecting ? 'model gen ' + pad2(championGen[t]) : 'gen ' + pad2(gen);
+  vpHint.hidden = inspecting || running || phase === 'inter' || simT > 0.1;
+  seedTag.textContent = 'seed ' + runSeed;
+  modelCountEl.textContent = String(models.length);
 
-    lab1.textContent = 'best';
-    lab2.textContent = 'reached';
-    lab3.textContent = 'last avg';
-    val1.textContent = best ? String(Math.round(best)) : '—';
-    val2.textContent = hits + '/' + POP;
-    val3.textContent = lastAvg[0] == null ? '—' : String(Math.round(lastAvg[0]));
-  } else if (mode === 'collect') {
-    const lead = findLead(0);
-    let best = bestEver[0] || 0;
-    if (phase === 'running' && lead && lead.fit > best) best = lead.fit;
+  const team = agents.filter((a) => a.team === t);
+  const fits = team.map((a) => a.fit);
+  const liveBest = fits.length ? Math.max(...fits) : 0;
+  const liveMean = fits.length ? fits.reduce((s, v) => s + v, 0) / fits.length : 0;
+  const liveSd = fits.length ? Math.sqrt(fits.reduce((s, v) => s + (v - liveMean) * (v - liveMean), 0) / fits.length) : 0;
+  const liveRate = team.length ? team.filter(successOf).length / team.length : 0;
 
-    lab1.textContent = 'best';
-    lab2.textContent = 'orbs';
-    lab3.textContent = 'last avg';
-    val1.textContent = best ? String(Math.round(best)) : '—';
-    val2.textContent = String(collected);
-    val3.textContent = lastAvg[0] == null ? '—' : String(Math.round(lastAvg[0]));
+  const hb = history[t];
+  const hm = histMean[t];
+  const hs = histSucc[t];
+  const hd = histSd[t];
+  const lastBest = hb.length ? hb[hb.length - 1] : null;
+  const lastMean = hm.length ? hm[hm.length - 1] : null;
+  const lastRate = hs.length ? hs[hs.length - 1] : null;
+  const lastSd = hd.length ? hd[hd.length - 1] : null;
+  const useLast = (phase === 'paused' || inspecting) && simT < 0.1 && lastBest != null;
+
+  const bestV = inspecting ? (championFit[t] ?? lastBest) : useLast ? lastBest : liveBest;
+  const meanV = inspecting ? lastMean : useLast ? lastMean : liveMean;
+  const rateV = inspecting ? lastRate : useLast ? lastRate : liveRate;
+  const sdV = inspecting ? lastSd : useLast ? lastSd : liveSd;
+
+  mBest.textContent = fmtNum(bestV);
+  mMean.textContent = fmtNum(meanV);
+  mSucc.textContent = rateV == null ? '—' : pct(rateV);
+  mDiv.textContent = fmtNum(sdV);
+  mBestNote.textContent = inspecting ? 'champion' : useLast ? 'last generation' : 'current generation';
+  mSuccNote.textContent = mode === 'duel' ? (t === 0 ? 'prey untagged' : 'hunters with a tag') : mode === 'collect' ? 'pilots with a light' : 'pilots at the goal';
+
+  const lead = findLead(t);
+  const mb = champion[t] || (lead && lead.brain) || (agents[0] && agents[0].brain);
+  if (!inspecting) netBrain = mb;
+  brainGenEl.textContent = champion[t] ? 'gen ' + pad2(championGen[t]) : 'random';
+  modelFit.textContent = inspecting ? fmtNum(championFit[t]) : fmtNum(championFit[t] ?? (lead ? lead.fit : null));
+  modelGen.textContent = championGen[t] ? pad2(championGen[t]) : '—';
+  if (!inspecting) drawNet();
+  updateTelemetry(lead);
+
+  inspectBtn.disabled = !champion[t];
+  shareBtn.disabled = !champion[t];
+  exportBtn.disabled = !champion[t];
+  goEval.disabled = !champion[t];
+
+  const ev = lastEval && lastEval.mode === mode && lastEval.team === t ? lastEval : null;
+  if (ev) {
+    testChamp.textContent = pct(ev.champRate);
+    testBase.textContent = pct(ev.baseRate);
+    testBadge.textContent = ev.n + ' seeds';
+    testBadge.className = 'pill mint';
+    testNote.textContent = 'score ' + fmtNum(ev.champMean) + ' vs ' + fmtNum(ev.baseMean) + ' · seeds ' + ev.seeds[0] + '–' + ev.seeds[ev.seeds.length - 1];
   } else {
-    const p = findLead(0);
-    const h = findLead(1);
-    let pb = bestEver[0] || 0;
-    let hb = bestEver[1] || 0;
-    if (phase === 'running') {
-      if (p && p.fit > pb) pb = p.fit;
-      if (h && h.fit > hb) hb = h.fit;
-    }
-
-    lab1.textContent = 'prey best';
-    lab2.textContent = 'hunt best';
-    lab3.textContent = 'tags';
-    val1.textContent = pb ? String(Math.round(pb)) : '—';
-    val2.textContent = hb ? String(Math.round(hb)) : '—';
-    val3.textContent = String(tagsNow);
+    testChamp.textContent = '—';
+    testBase.textContent = '—';
+    testBadge.textContent = 'not run';
+    testBadge.className = 'pill';
+    testNote.textContent = '16 held-out layouts · seeds 1001–1016';
   }
 
-  brainGenEl.textContent = champion[showTeam] ? 'gen ' + pad2(championGen[showTeam]) : 'random';
+  drawSpark();
 }
 
 /* ---------- actions ---------- */
@@ -1379,23 +1900,40 @@ function toast(msg) {
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
 }
 
-function saveBrain() {
-  const lead = findLead(showTeam);
-  const b = champion[showTeam] || (lead && lead.brain) || (agents[0] && agents[0].brain);
-  if (!b) return;
-  const fit = championFit[showTeam] != null ? championFit[showTeam] : lead ? lead.fit : 0;
-  const g = champion[showTeam] ? championGen[showTeam] : gen;
-  const team = mode === 'duel' ? (showTeam === 0 ? 'prey' : 'hunters') : 'pilots';
-  const data = {
-    name: 'Neuro ' + mode + ' · ' + team,
+function downloadFile(name, text, type) {
+  const blob = new Blob([text], { type: type || 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function downloadJSON(name, data) {
+  downloadFile(name, JSON.stringify(data, null, 2), 'application/json');
+}
+
+function brainJSON(b) {
+  const payload = encodeBrainPayload();
+  return {
+    name: 'Neuro Lab · ' + mode + ' · ' + teamName(showTeam),
     experiment: mode,
-    team,
-    generation: g,
-    fitness: Math.round(fit * 100) / 100,
+    team: teamName(showTeam),
+    teamIndex: showTeam,
+    generation: championGen[showTeam] || gen,
+    fitness: championFit[showTeam] ?? null,
     architecture: [IN, HID, OUT],
     activation: 'tanh',
     inputs: ['cos(bearing)', 'sin(bearing)', 'distance', 'vx', 'vy', 'sin(heading)', 'cos(heading)', 'bias'],
     outputs: ['turn', 'thrust'],
+    seed: runSeed,
+    mutation: mutScale,
+    elites: eliteN,
+    test: lastEval ? JSON.parse(JSON.stringify(lastEval)) : null,
+    payload: payload || null,
     weights: {
       w1: b.W1.map((r) => Array.from(r)),
       b1: Array.from(b.b1),
@@ -1404,25 +1942,24 @@ function saveBrain() {
     },
     created: new Date().toISOString(),
   };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'neuro-' + mode + '-' + team + '-gen' + pad2(g) + '.json';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-  toast('Brain saved · ' + team + ' · gen ' + pad2(g));
 }
 
-function encodeBrainPayload() {
-  const teams = mode === 'duel' ? [0, 1] : [showTeam];
-  if (teams.some((t) => !champion[t])) return null;
-  const modeCode = mode === 'reach' ? 0 : mode === 'duel' ? 1 : 2;
-  const bytes = [1, modeCode, showTeam, championGen[showTeam] & 255, teams.length];
-  for (const t of teams) {
-    const b = champion[t];
+function exportBrainJSON() {
+  const b = champion[showTeam];
+  if (!b) {
+    toast('Train one generation first');
+    return;
+  }
+  const g = championGen[showTeam];
+  downloadJSON('neuro-lab-' + mode + '-' + teamName(showTeam) + '-gen' + pad2(g) + '.json', brainJSON(b));
+  logLine('export', 'model JSON · gen ' + pad2(g), 'info');
+  toast('Model exported as JSON');
+}
+
+function packBrains(m, team, genV, brains) {
+  const modeCode = m === 'reach' ? 0 : m === 'duel' ? 1 : 2;
+  const bytes = [1, modeCode, team ? 1 : 0, genV & 255, brains.length];
+  for (const b of brains) {
     const put = (v) => { bytes.push(Math.round(clamp(v, -3.5, 3.5) / 3.5 * 127) & 255); };
     for (let h = 0; h < HID; h++) for (let i = 0; i < IN; i++) put(b.W1[h][i]);
     for (let h = 0; h < HID; h++) put(b.b1[h]);
@@ -1432,6 +1969,12 @@ function encodeBrainPayload() {
   let s = '';
   for (const v of bytes) s += String.fromCharCode(v & 255);
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function encodeBrainPayload() {
+  const teams = mode === 'duel' ? [0, 1] : [showTeam];
+  if (teams.some((t) => !champion[t])) return null;
+  return packBrains(mode, showTeam, championGen[showTeam], teams.map((t) => champion[t]));
 }
 
 function decodeBrainPayload(payload) {
@@ -1484,38 +2027,13 @@ function decodeBrainPayload(payload) {
   }
 }
 
-function loadSharedBrain(payload) {
-  const d = decodeBrainPayload(payload);
-  if (!d) {
-    toast('That brain link is not valid');
-    return;
-  }
-  mode = d.mode;
-  startRun();
-  for (let i = 0; i < d.brains.length; i++) {
-    champion[i] = d.brains[i];
-    championGen[i] = d.gen;
-    championFit[i] = null;
-  }
-  showTeam = d.mode === 'duel' ? d.team : 0;
-  syncTabs();
-  reveal();
-  veil.style.display = 'none';
-  startShowcase();
-  if (showcase) toast('Shared brain · gen ' + pad2(d.gen));
-}
+let evaluating = false;
 
-function shareBrain() {
-  if (!champion[showTeam] || (mode === 'duel' && !champion[1])) {
-    toast('Train one generation first');
-    return;
-  }
-  const payload = encodeBrainPayload();
-  if (!payload) {
-    toast('Train one generation first');
-    return;
-  }
-  const link = location.href.split('#')[0] + '#brain=' + payload;
+const MODELS_KEY = 'neuro-lab-models-v1';
+const evalTeamName = (m, t) => (m === 'duel' ? (t === 0 ? 'prey' : 'hunters') : 'pilots');
+const successDefText = (m, t) => (m === 'reach' ? 'reach the goal' : m === 'collect' ? 'collect a light' : t === 0 ? 'keep 9+ prey untagged' : 'tag 3+ prey');
+
+function copyShare(link, payload) {
   const done = () => toast('Link copied · send it to anyone');
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(link).then(done, () => {
@@ -1528,95 +2046,718 @@ function shareBrain() {
   }
 }
 
-function reveal() {
-  veil.classList.add('gone');
-  veil.setAttribute('aria-hidden', 'true');
-  if (phase === 'intro') {
-    phase = 'running';
+function shareBrain() {
+  if (!champion[showTeam]) {
+    toast('Train one generation first');
+    return;
+  }
+  const payload = encodeBrainPayload();
+  if (!payload) {
+    toast('Train one generation first');
+    return;
+  }
+  copyShare(location.href.split('#')[0] + '#brain=' + payload, payload);
+  logLine('share', 'model link · gen ' + pad2(championGen[showTeam]), 'info');
+}
+
+function loadSharedBrain(payload) {
+  const d = decodeBrainPayload(payload);
+  if (!d) {
+    toast('That model link is not valid');
+    return false;
+  }
+  mode = d.mode;
+  startRun();
+  for (let i = 0; i < d.brains.length; i++) {
+    champion[i] = d.brains[i];
+    championGen[i] = d.gen;
+    championFit[i] = null;
+  }
+  showTeam = d.mode === 'duel' ? d.team : 0;
+  lastEval = null;
+  syncModeUI();
+  setView('train');
+  updateUI();
+  startShowcase();
+  logLine('model', 'shared model loaded · ' + mode + ' · gen ' + pad2(d.gen), 'good');
+  toast('Shared model · gen ' + pad2(d.gen));
+  return true;
+}
+
+function loadModels() {
+  try {
+    const raw = localStorage.getItem(MODELS_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr.filter((e) => e && typeof e.payload === 'string').map((e) => {
+      const d = decodeBrainPayload(e.payload);
+      if (!d) return null;
+      return {
+        id: String(e.id || 'm' + Math.random().toString(36).slice(2)),
+        mode: d.mode,
+        team: d.mode === 'duel' ? (e.team === 1 ? 1 : 0) : 0,
+        gen: d.gen,
+        fitness: typeof e.fitness === 'number' ? e.fitness : null,
+        seed: typeof e.seed === 'number' ? e.seed : null,
+        payload: e.payload,
+        test: validTest(e.test),
+        created: e.created || new Date().toISOString(),
+      };
+    }).filter(Boolean).slice(0, 20);
+  } catch (err) {
+    return [];
+  }
+}
+
+function persistModels() {
+  try {
+    localStorage.setItem(MODELS_KEY, JSON.stringify(models));
+  } catch (err) {
+    toast('Browser storage is blocked · kept for this tab');
+  }
+  modelCountEl.textContent = String(models.length);
+}
+
+function entryLabel(e) {
+  return e.mode + ' · ' + (e.mode === 'duel' ? (e.team === 1 ? 'hunters' : 'prey') : 'pilots');
+}
+
+function makeId() {
+  return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+function validTest(t) {
+  return t && typeof t.champRate === 'number' && typeof t.baseRate === 'number' &&
+    Array.isArray(t.seeds) && Array.isArray(t.champScores) && Array.isArray(t.baseScores) &&
+    Array.isArray(t.champSucc) && Array.isArray(t.baseSucc) ? t : null;
+}
+
+function saveCurrentModel() {
+  if (!champion[showTeam]) {
+    toast('Train one generation first');
+    return;
+  }
+  const payload = encodeBrainPayload();
+  if (!payload) {
+    toast('Train one generation first');
+    return;
+  }
+  const entry = {
+    id: makeId(),
+    mode,
+    team: showTeam,
+    gen: championGen[showTeam],
+    fitness: championFit[showTeam] ?? null,
+    seed: runSeed,
+    payload,
+    test: lastEval ? JSON.parse(JSON.stringify(lastEval)) : null,
+    created: new Date().toISOString(),
+  };
+  models.unshift(entry);
+  if (models.length > 20) models.pop();
+  persistModels();
+  renderModels();
+  logLine('model', 'saved to library · ' + entryLabel(entry) + ' gen ' + pad2(entry.gen), 'good');
+  toast('Model saved · ' + models.length + ' in library');
+}
+
+function loadModelEntry(id) {
+  const e = models.find((m) => m.id === id);
+  if (!e) return;
+  const d = decodeBrainPayload(e.payload);
+  if (!d) {
+    toast('This entry is damaged');
+    return;
+  }
+  if (showcase) stopShowcase();
+  mode = d.mode;
+  startRun();
+  for (let i = 0; i < d.brains.length; i++) {
+    champion[i] = d.brains[i];
+    championGen[i] = d.gen;
+    championFit[i] = null;
+  }
+  showTeam = d.mode === 'duel' ? (e.team === 1 ? 1 : 0) : 0;
+  championFit[showTeam] = e.fitness;
+  lastEval = e.test && e.test.mode === d.mode && e.test.team === showTeam ? JSON.parse(JSON.stringify(e.test)) : null;
+  syncModeUI();
+  setView('train');
+  updateUI();
+  drawNet();
+  drawSpark();
+  startShowcase();
+  logLine('model', 'loaded from library · ' + entryLabel(e) + ' gen ' + pad2(e.gen), 'good');
+  toast('Loaded · ' + entryLabel(e) + ' · gen ' + pad2(e.gen));
+}
+
+function exportModelEntry(id) {
+  const e = models.find((m) => m.id === id);
+  if (!e) return;
+  const d = decodeBrainPayload(e.payload);
+  if (!d) {
+    toast('This entry is damaged');
+    return;
+  }
+  const idx = d.mode === 'duel' && e.team === 1 ? 1 : 0;
+  const b = d.brains[idx] || d.brains[0];
+  const data = {
+    name: 'Neuro Lab · ' + entryLabel(e),
+    experiment: d.mode,
+    team: evalTeamName(d.mode, e.team),
+    teamIndex: e.team,
+    generation: d.gen,
+    fitness: e.fitness ?? null,
+    architecture: [IN, HID, OUT],
+    activation: 'tanh',
+    inputs: ['cos(bearing)', 'sin(bearing)', 'distance', 'vx', 'vy', 'sin(heading)', 'cos(heading)', 'bias'],
+    outputs: ['turn', 'thrust'],
+    seed: e.seed ?? null,
+    test: e.test || null,
+    payload: e.payload,
+    weights: {
+      w1: b.W1.map((r) => Array.from(r)),
+      b1: Array.from(b.b1),
+      w2: b.W2.map((r) => Array.from(r)),
+      b2: Array.from(b.b2),
+    },
+    created: e.created,
+  };
+  downloadJSON('neuro-lab-' + d.mode + '-' + evalTeamName(d.mode, e.team) + '-gen' + pad2(d.gen) + '.json', data);
+  logLine('export', 'library JSON · gen ' + pad2(d.gen), 'info');
+  toast('Model exported');
+}
+
+function deleteModelEntry(id) {
+  const e = models.find((m) => m.id === id);
+  if (!e) return;
+  if (!window.confirm('Delete ' + entryLabel(e) + ' gen ' + pad2(e.gen) + ' from the library?')) return;
+  models = models.filter((m) => m.id !== id);
+  persistModels();
+  renderModels();
+  logLine('model', 'deleted from library', 'bad');
+  toast('Model deleted');
+}
+
+function shareModelEntry(id) {
+  const e = models.find((m) => m.id === id);
+  if (!e) return;
+  copyShare(location.href.split('#')[0] + '#brain=' + e.payload, e.payload);
+  logLine('share', 'library link · gen ' + pad2(e.gen), 'info');
+}
+
+function brainFromJSON(data) {
+  try {
+    const w = data && data.weights;
+    if (!w || !Array.isArray(w.w1) || w.w1.length !== HID) return null;
+    const b = { W1: [], b1: [], W2: [], b2: [] };
+    for (let h = 0; h < HID; h++) {
+      const row = new Float32Array(IN);
+      for (let i = 0; i < IN; i++) {
+        const v = Number(w.w1[h][i]);
+        if (!isFinite(v)) return null;
+        row[i] = clamp(v, -3.5, 3.5);
+      }
+      b.W1.push(row);
+    }
+    for (let h = 0; h < HID; h++) {
+      const v = Number(w.b1[h]);
+      if (!isFinite(v)) return null;
+      b.b1.push(clamp(v, -3.5, 3.5));
+    }
+    for (let o = 0; o < OUT; o++) {
+      const row = new Float32Array(HID);
+      for (let h = 0; h < HID; h++) {
+        const v = Number(w.w2[o][h]);
+        if (!isFinite(v)) return null;
+        row[h] = clamp(v, -3.5, 3.5);
+      }
+      b.W2.push(row);
+    }
+    for (let o = 0; o < OUT; o++) {
+      const v = Number(w.b2[o]);
+      if (!isFinite(v)) return null;
+      b.b2.push(clamp(v, -3.5, 3.5));
+    }
+    return b;
+  } catch (err) {
+    return null;
+  }
+}
+
+async function importModelFile(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    let payload = typeof data.payload === 'string' ? data.payload : null;
+    let d = payload ? decodeBrainPayload(payload) : null;
+    if (!d) {
+      const m = data.experiment === 'collect' ? 'collect' : data.experiment === 'duel' ? 'duel' : 'reach';
+      const b = brainFromJSON(data);
+      if (!b || m === 'duel') throw new Error('No complete model in this JSON');
+      payload = packBrains(m, 0, Number(data.generation) || 1, [b]);
+      d = decodeBrainPayload(payload);
+    }
+    if (!d) throw new Error('Invalid model');
+    const entry = {
+      id: makeId(),
+      mode: d.mode,
+      team: d.mode === 'duel' ? d.team : 0,
+      gen: d.gen,
+      fitness: typeof data.fitness === 'number' ? data.fitness : null,
+      seed: typeof data.seed === 'number' ? data.seed : null,
+      payload,
+      test: validTest(data.test),
+      created: new Date().toISOString(),
+    };
+    models.unshift(entry);
+    if (models.length > 20) models.pop();
+    persistModels();
+    renderModels();
+    setView('models');
+    logLine('model', 'imported · ' + entryLabel(entry) + ' gen ' + pad2(entry.gen), 'good');
+    toast('Model imported');
+  } catch (err) {
+    toast('Could not import that JSON');
+  } finally {
+    importFile.value = '';
+  }
+}
+
+function renderModels() {
+  modelListEl.innerHTML = '';
+  if (!models.length) {
+    const d = document.createElement('div');
+    d.className = 'empty';
+    const b = document.createElement('b');
+    b.textContent = 'No saved models';
+    d.append(b, document.createTextNode('Train a model, then press “Save current”. You can also import a JSON export.'));
+    modelListEl.appendChild(d);
+  } else {
+    for (const e of models) {
+      const card = document.createElement('article');
+      card.className = 'card modelCard';
+
+      const head = document.createElement('div');
+      head.className = 'head';
+      const title = document.createElement('b');
+      title.textContent = entryLabel(e);
+      const badge = document.createElement('span');
+      badge.className = 'pill' + (e.test ? ' mint' : '');
+      badge.textContent = e.test ? pct(e.test.champRate) + ' test' : 'untested';
+      head.append(title, badge);
+
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      const date = new Date(e.created);
+      meta.textContent = 'gen ' + pad2(e.gen) + ' · fitness ' + fmtNum(e.fitness) + ' · seed ' + (e.seed == null ? '—' : e.seed) + ' · ' + (isNaN(date.getTime()) ? '—' : date.toLocaleDateString());
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      for (const [act, label] of [['load', 'Load'], ['share', 'Share'], ['export', 'JSON'], ['del', 'Delete']]) {
+        const btn = document.createElement('button');
+        btn.textContent = label;
+        btn.dataset.act = act;
+        btn.dataset.id = e.id;
+        if (act === 'del') btn.className = 'danger';
+        actions.appendChild(btn);
+      }
+
+      card.append(head, meta, actions);
+      modelListEl.appendChild(card);
+    }
+  }
+  modelCountEl.textContent = String(models.length);
+}
+
+function saveSimState() {
+  return {
+    agents, orbs,
+    goal: { x: goal.x, y: goal.y },
+    start: { x: start.x, y: start.y },
+    preyStart: { x: preyStart.x, y: preyStart.y },
+    hunterStart: { x: hunterStart.x, y: hunterStart.y },
+    simT, tagsNow, collected, hitsCount, phase, RNG, bursts, evaluating,
+  };
+}
+
+function restoreSimState(s) {
+  agents = s.agents;
+  orbs = s.orbs;
+  goal = s.goal;
+  start = s.start;
+  preyStart = s.preyStart;
+  hunterStart = s.hunterStart;
+  simT = s.simT;
+  tagsNow = s.tagsNow;
+  collected = s.collected;
+  hitsCount = s.hitsCount;
+  phase = 'paused';
+  RNG = s.RNG;
+  bursts = s.bursts;
+  evaluating = false;
+}
+
+function evalEpisode(policy, seed) {
+  RNG = mulberry32(seed >>> 0);
+  placeField();
+  const oppBrain = (i) => newBrain(mulberry32((seed ^ (0xabc000 + i)) >>> 0));
+  if (mode === 'duel') {
+    const team = showTeam;
+    const other = 1 - team;
+    agents = [];
+    for (let i = 0; i < TEAM_SIZE; i++) {
+      const bp = policy ? cloneBrain(policy) : newBrain(mulberry32((seed ^ (0x1234567 + i)) >>> 0));
+      agents.push(newAgent(bp, team));
+    }
+    const opp = champion[other];
+    for (let i = 0; i < TEAM_SIZE; i++) agents.push(newAgent(opp ? cloneBrain(opp) : oppBrain(i), other));
+  } else {
+    const bp = policy ? cloneBrain(policy) : newBrain(mulberry32((seed ^ 0x51ed270b) >>> 0));
+    agents = [newAgent(bp, 0)];
+  }
+  RNG = mulberry32((seed ^ 0xa5a5a5a5) >>> 0);
+  resetAgents();
+  simT = 0;
+  tagsNow = 0;
+  collected = 0;
+  hitsCount = 0;
+  bursts = [];
+  let guard = 0;
+  while (simT < epTime() && guard++ < 1200) {
+    simT += STEP;
+    for (const a of agents) simulate(a, STEP);
+    if (mode === 'duel') resolveTags();
+  }
+  if (mode === 'reach') {
+    const a = agents[0];
+    return { score: a.fit, success: a.reachedAt >= 0 };
+  }
+  if (mode === 'collect') {
+    const a = agents[0];
+    return { score: a.orbs, success: a.orbs > 0 };
+  }
+  if (showTeam === 0) {
+    const alive = agents.filter((a) => a.team === 0 && a.tags === 0).length;
+    return { score: alive / TEAM_SIZE, success: alive >= TEAM_SIZE / 2 };
+  }
+  const tags = agents.filter((a) => a.team === 1).reduce((s, a) => s + a.tags, 0);
+  return { score: tags, success: tags >= 3 };
+}
+
+async function runEvaluation() {
+  if (evaluating) return;
+  if (!champion[showTeam]) {
+    toast('Train one generation first');
+    return;
+  }
+  if (showcase) stopShowcase();
+  if (phase === 'running' || phase === 'inter') {
+    phase = 'paused';
     acc = 0;
   }
-  updateHud();
+  evaluating = true;
+  const mNow = mode;
+  const tNow = showTeam;
+  const genNow = championGen[tNow];
+  const policy = cloneBrain(champion[tNow]);
+  const snap = saveSimState();
+  const arenaSnap = { ...arena };
+  arena = { ...EVAL_ARENA };
+  const seeds = Array.from({ length: 16 }, (_, i) => 1001 + i);
+  const cS = [], bS = [], cOk = [], bOk = [];
+  evalRunBtn.disabled = true;
+  goEval.disabled = true;
+  evalRunBtn.textContent = 'Running…';
+  goEval.textContent = 'Running…';
+  setView('evaluate');
+  evalMode.textContent = 'evaluating…';
+  try {
+    for (let i = 0; i < seeds.length; i++) {
+      const c = evalEpisode(policy, seeds[i]);
+      const b = evalEpisode(null, seeds[i]);
+      cS.push(c.score);
+      bS.push(b.score);
+      cOk.push(c.success);
+      bOk.push(b.success);
+      evalMode.textContent = 'evaluating · ' + (i + 1) + '/' + seeds.length;
+      if (i % 3 === 2) await new Promise((r) => setTimeout(r, 0));
+    }
+    const mean = (arr) => arr.reduce((s, v) => s + v, 0) / arr.length;
+    const sd = (arr, m) => Math.sqrt(arr.reduce((s, v) => s + (v - m) * (v - m), 0) / arr.length);
+    const champMean = mean(cS);
+    const baseMean = mean(bS);
+    const champSd = sd(cS, champMean);
+    const baseSd = sd(bS, baseMean);
+    const champRate = cOk.filter(Boolean).length / seeds.length;
+    const baseRate = bOk.filter(Boolean).length / seeds.length;
+    lastEval = {
+      mode: mNow, team: tNow, gen: genNow, n: seeds.length, seeds,
+      champScores: cS, baseScores: bS, champSucc: cOk, baseSucc: bOk,
+      champRate, baseRate, champMean, baseMean, champSd, baseSd,
+      champCi: 1.96 * champSd / Math.sqrt(seeds.length),
+      baseCi: 1.96 * baseSd / Math.sqrt(seeds.length),
+      at: new Date().toISOString(),
+    };
+    renderEval();
+    updateUI();
+    logLine('test', 'champion ' + pct(champRate) + ' vs random ' + pct(baseRate) + ' · ' + seeds.length + ' seeds', 'good');
+    toast('Test complete · champion ' + pct(champRate));
+  } catch (err) {
+    toast('Test run failed');
+    logLine('test', 'evaluation failed', 'bad');
+  } finally {
+    arena = arenaSnap;
+    restoreSimState(snap);
+    evaluating = false;
+    evalRunBtn.disabled = false;
+    goEval.disabled = false;
+    evalRunBtn.textContent = 'Run test set';
+    goEval.textContent = 'Run evaluation';
+    updateUI();
+    drawNet();
+    drawSpark();
+    requestAnimationFrame(resize);
+  }
+}
+
+function renderEval() {
+  const ev = lastEval;
+  if (!ev) {
+    evalMode.textContent = 'not run';
+    evalChampBar.style.width = '0%';
+    evalBaseBar.style.width = '0%';
+    evalChampPct.textContent = '—';
+    evalBasePct.textContent = '—';
+    evalChampScore.textContent = '—';
+    evalBaseScore.textContent = '—';
+    evalChampCI.textContent = '95% CI';
+    evalBaseCI.textContent = '95% CI';
+    evalDelta.textContent = '—';
+    evalSuccessDef.textContent = successDefText(mode, showTeam);
+    evalModel.textContent = champion[showTeam] ? mode + ' · ' + evalTeamName(mode, showTeam) + ' · gen ' + pad2(championGen[showTeam]) : '—';
+    evalBody.innerHTML = '<tr><td colspan="5" style="text-align:left;color:#617792">No test run yet. Train a model, then run the test set.</td></tr>';
+    return;
+  }
+  evalMode.textContent = ev.mode + ' · ' + evalTeamName(ev.mode, ev.team);
+  evalSuccessDef.textContent = successDefText(ev.mode, ev.team);
+  evalModel.textContent = ev.mode + ' · ' + evalTeamName(ev.mode, ev.team) + ' · gen ' + pad2(ev.gen);
+  evalChampBar.style.width = Math.round(ev.champRate * 100) + '%';
+  evalBaseBar.style.width = Math.round(ev.baseRate * 100) + '%';
+  evalChampPct.textContent = pct(ev.champRate);
+  evalBasePct.textContent = pct(ev.baseRate);
+  evalChampScore.textContent = fmtNum(ev.champMean);
+  evalBaseScore.textContent = fmtNum(ev.baseMean);
+  evalChampCI.textContent = '± ' + fmtNum(ev.champCi) + ' · 95% CI';
+  evalBaseCI.textContent = '± ' + fmtNum(ev.baseCi) + ' · 95% CI';
+  const d = Math.round((ev.champRate - ev.baseRate) * 100);
+  evalDelta.textContent = (d >= 0 ? '+' : '') + d + ' pts';
+  evalBody.innerHTML = '';
+  ev.seeds.forEach((seed, i) => {
+    const tr = document.createElement('tr');
+    const cells = [
+      String(seed),
+      fmtNum(ev.champScores[i]),
+      ev.champSucc[i] ? '✓' : '✗',
+      fmtNum(ev.baseScores[i]),
+      ev.baseSucc[i] ? '✓' : '✗',
+    ];
+    cells.forEach((txt, j) => {
+      const td = document.createElement('td');
+      td.textContent = txt;
+      if (j === 2) td.className = ev.champSucc[i] ? 'ok' : 'no';
+      if (j === 4) td.className = ev.baseSucc[i] ? 'ok' : 'no';
+      tr.appendChild(td);
+    });
+    evalBody.appendChild(tr);
+  });
+}
+
+function exportHistoryCsv() {
+  const t = showTeam;
+  const best = history[t];
+  if (!best.length) {
+    toast('No generations to export');
+    return;
+  }
+  const startGen = Math.max(1, gen - best.length);
+  let out = 'task,team,seed,generation,best,mean,success_pct,diversity\n';
+  best.forEach((v, i) => {
+    out += [mode, teamName(t), runSeed, startGen + i, Math.round(v * 100) / 100, Math.round(histMean[t][i] * 100) / 100, Math.round(histSucc[t][i] * 100), Math.round(histSd[t][i] * 100) / 100].join(',') + '\n';
+  });
+  downloadFile('neuro-lab-' + mode + '-' + teamName(t) + '-metrics.csv', out, 'text/csv');
+  logLine('export', 'metrics CSV · ' + best.length + ' generations', 'info');
+  toast('Metrics exported');
+}
+
+function startTraining() {
+  if (evaluating) {
+    toast('Test run in progress');
+    return;
+  }
+  if (phase === 'inter') evolveAndStart();
+  if (showcase) stopShowcase();
+  phase = 'running';
+  acc = 0;
+  logLine('run', 'training started · seed ' + runSeed + ' · mutation ' + mutScale.toFixed(1) + '× · elites ' + eliteN, 'info');
+  updateUI();
+}
+
+function toggleTraining() {
+  if (showcase) {
+    stopShowcase();
+    return;
+  }
+  if (evaluating) {
+    toast('Test run in progress');
+    return;
+  }
+  if (phase === 'running') {
+    phase = 'paused';
+    acc = 0;
+    logLine('run', 'paused at gen ' + pad2(gen), 'info');
+    updateUI();
+  } else {
+    startTraining();
+  }
+}
+
+function stepGeneration() {
+  if (evaluating) {
+    toast('Test run in progress');
+    return;
+  }
+  if (showcase) stopShowcase();
+  phase = 'running';
+  acc = 0;
+  let guard = 0;
+  while (phase === 'running' && guard++ < 2000) stepSim(STEP);
+  if (phase === 'inter') evolveAndStart();
+  phase = 'paused';
+  acc = 0;
+  bursts = [];
+  updateUI();
+  drawNet();
+  drawSpark();
+  logLine('run', 'stepped one generation · now gen ' + pad2(gen), 'info');
+}
+
+function applySeed() {
+  if (evaluating) {
+    seedEl.value = String(runSeed);
+    toast('Test run in progress');
+    return;
+  }
+  const n = Math.floor(Number(seedEl.value));
+  if (!isFinite(n) || n < 1) {
+    seedEl.value = String(runSeed);
+    return;
+  }
+  runSeed = n >>> 0;
+  seedEl.value = String(runSeed);
+  if (showcase) stopShowcase();
+  startRun();
+  logLine('seed', 'seed set to ' + runSeed + ' · run reset', 'info');
+  toast('Seed ' + runSeed);
+}
+
+function randomSeed() {
+  if (evaluating) {
+    toast('Test run in progress');
+    return;
+  }
+  runSeed = ((Math.random() * 0xffffffff) >>> 0) || 1;
+  seedEl.value = String(runSeed);
+  if (showcase) stopShowcase();
+  startRun();
+  logLine('seed', 'new seed ' + runSeed + ' · run reset', 'info');
+  toast('New seed · ' + runSeed);
 }
 
 /* ---------- events ---------- */
 
-pauseBtn.addEventListener('click', () => {
-  if (phase === 'running' || phase === 'showcase') {
-    pausedFrom = phase;
-    phase = 'paused';
-    pauseBtn.textContent = 'Resume';
-    pauseBtn.classList.add('on');
-  } else if (phase === 'paused') {
-    phase = pausedFrom;
-    acc = 0;
-    pauseBtn.textContent = 'Pause';
-    pauseBtn.classList.remove('on');
-  }
-});
+for (const b of viewTabs) b.addEventListener('click', () => setView(b.dataset.view));
+for (const b of taskBtns) b.addEventListener('click', () => setMode(b.dataset.mode));
+teamPrey.addEventListener('click', () => toggleTeam(0));
+teamHunt.addEventListener('click', () => toggleTeam(1));
 
-speedBtn.addEventListener('click', () => {
-  speed = speed === 1 ? 2 : speed === 2 ? 4 : speed === 4 ? 8 : 1;
-  speedBtn.textContent = speed + '×';
-});
-
-resetBtn.addEventListener('click', () => {
-  startRun();
-  toast(mode === 'duel' ? 'Duel restarted' : 'New random brains');
-});
-
-saveBtn.addEventListener('click', saveBrain);
-watchBtn.addEventListener('click', () => { if (showcase) stopShowcase(); else startShowcase(); });
-shareBtn.addEventListener('click', shareBrain);
-beginBtn.addEventListener('click', reveal);
-duelBtn.addEventListener('click', () => {
-  setMode('duel');
-  reveal();
-});
-
-modeReachBtn.addEventListener('click', () => setMode('reach'));
-modeDuelBtn.addEventListener('click', () => setMode('duel'));
-modeCollectBtn.addEventListener('click', () => setMode('collect'));
-collectBtn.addEventListener('click', () => { setMode('collect'); reveal(); });
-tabPrey.addEventListener('click', () => toggleTeam(0));
-tabHunt.addEventListener('click', () => toggleTeam(1));
-
+seedEl.addEventListener('change', applySeed);
+newSeedBtn.addEventListener('click', randomSeed);
 mutEl.addEventListener('input', () => {
   mutScale = Number(mutEl.value) / 100;
   mutValEl.textContent = mutScale.toFixed(1) + '×';
 });
+eliteEl.addEventListener('input', () => {
+  eliteN = clamp(Math.round(Number(eliteEl.value)), 1, 6);
+  eliteValEl.textContent = String(eliteN);
+});
+
+trainBtn.addEventListener('click', toggleTraining);
+stepBtn.addEventListener('click', stepGeneration);
+resetBtn.addEventListener('click', () => {
+  if (evaluating) { toast('Test run in progress'); return; }
+  if (showcase) stopShowcase();
+  startRun();
+  logLine('run', 'reset · seed ' + runSeed, 'info');
+  toast('Run reset · seed ' + runSeed);
+});
+speedBtn.addEventListener('click', () => {
+  speed = speed === 1 ? 2 : speed === 2 ? 4 : speed === 4 ? 8 : 1;
+  speedBtn.textContent = speed + '×';
+});
+inspectBtn.addEventListener('click', () => { if (showcase) stopShowcase(); else startShowcase(); });
+shareBtn.addEventListener('click', shareBrain);
+exportBtn.addEventListener('click', exportBrainJSON);
+csvBtn.addEventListener('click', exportHistoryCsv);
+goEval.addEventListener('click', runEvaluation);
+evalRunBtn.addEventListener('click', runEvaluation);
+evalShareBtn.addEventListener('click', shareBrain);
+saveModelBtn.addEventListener('click', saveCurrentModel);
+importBtn.addEventListener('click', () => importFile.click());
+importFile.addEventListener('change', () => { if (importFile.files && importFile.files[0]) importModelFile(importFile.files[0]); });
+
+modelListEl.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const id = btn.dataset.id;
+  if (btn.dataset.act === 'load') loadModelEntry(id);
+  else if (btn.dataset.act === 'share') shareModelEntry(id);
+  else if (btn.dataset.act === 'export') exportModelEntry(id);
+  else if (btn.dataset.act === 'del') deleteModelEntry(id);
+});
 
 addEventListener('keydown', (e) => {
   const tag = e.target && e.target.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'A') return;
   const k = e.key.toLowerCase();
   if (k === ' ' || k === 'spacebar') {
     e.preventDefault();
-    pauseBtn.click();
+    toggleTraining();
+  } else if (k === 's') {
+    stepGeneration();
   } else if (k === '1' || k === '2' || k === '4' || k === '8') {
     speed = Number(k);
     speedBtn.textContent = speed + '×';
   } else if (k === 'w') {
-    watchBtn.click();
+    inspectBtn.click();
   } else if (k === 'r') {
     resetBtn.click();
   } else if (k === 'e') {
-    saveBrain();
+    exportBrainJSON();
   } else if (k === 'm') {
     const order = ['reach', 'duel', 'collect'];
     setMode(order[(order.indexOf(mode) + 1) % order.length]);
-  } else if (k === 'enter' && phase === 'intro') {
-    reveal();
+  } else if (k === 'escape' && showcase) {
+    stopShowcase();
   }
 });
 
 addEventListener('resize', resize);
 addEventListener('orientationchange', resize);
 addEventListener('blur', () => {
-  if (phase === 'running' || phase === 'showcase') {
-    pausedFrom = phase;
+  if (phase === 'running') {
     phase = 'paused';
-    pauseBtn.textContent = 'Resume';
-    pauseBtn.classList.add('on');
+    acc = 0;
+    updateUI();
   }
 });
 
@@ -1628,59 +2769,69 @@ function frame(now) {
   if (dt > 0.05) dt = 0.05;
   if (dt < 0) dt = 0;
 
-  if (phase === 'running' || phase === 'showcase') {
-    acc += dt * speed;
-    let guard = 0;
-    while (acc >= STEP && guard < 40 && (phase === 'running' || phase === 'showcase')) {
-      if (phase === 'running') stepSim(STEP);
-      else stepShowcase(STEP);
-      acc -= STEP;
-      guard++;
+  if (!evaluating) {
+    if (phase === 'running' || phase === 'showcase') {
+      acc += dt * speed;
+      let guard = 0;
+      while (acc >= STEP && guard < 40 && (phase === 'running' || phase === 'showcase')) {
+        if (phase === 'running') stepSim(STEP);
+        else stepShowcase(STEP);
+        acc -= STEP;
+        guard++;
+      }
+      if (guard >= 40) acc = 0;
+    } else if (phase === 'inter') {
+      interT -= dt;
+      if (interT <= 0) evolveAndStart();
     }
-    if (guard >= 40) acc = 0;
-  } else if (phase === 'inter') {
-    interT -= dt;
-    if (interT <= 0) evolveAndStart();
-  }
 
-  for (let i = bursts.length - 1; i >= 0; i--) {
-    bursts[i].t += dt;
-    if (bursts[i].t > 0.9) bursts.splice(i, 1);
-  }
-
-  if (showcase && (phase === 'showcase' || phase === 'paused')) {
-    netT += dt;
-    if (netT > 0.06 && phase === 'showcase') {
-      netT = 0;
-      const live = findLead(showTeam);
-      drawNet(live ? { inp: live.inp, hid: live.hid, out: live.out } : null);
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      bursts[i].t += dt;
+      if (bursts[i].t > 0.9) bursts.splice(i, 1);
     }
+
+    if (showcase && phase === 'showcase') {
+      netT += dt;
+      if (netT > 0.06) {
+        netT = 0;
+        const live = findLead(showTeam);
+        drawNet(live ? { inp: live.inp, hid: live.hid, out: live.out } : null);
+      }
+    }
+
+    hudT += dt;
+    if (hudT > 0.22) {
+      hudT = 0;
+      updateUI();
+    }
+
+    if (view === 'train') render(now);
   }
 
-  hudT += dt;
-  if (hudT > 0.22) {
-    hudT = 0;
-    updateHud();
-  }
-
-  render(now);
   requestAnimationFrame(frame);
 }
 
+models = loadModels();
+modelCountEl.textContent = String(models.length);
 resize();
 startRun();
-phase = 'intro';
-updateHud();
-if (location.hash.indexOf('#brain=') === 0) {
-  loadSharedBrain(location.hash.slice(7));
-} else if (location.hash === '#duel') {
-  setMode('duel');
-  reveal();
-} else if (location.hash === '#collect') {
-  setMode('collect');
-  reveal();
-} else if (location.hash === '#play') {
-  reveal();
+phase = 'paused';
+syncModeUI();
+updateUI();
+logLine('sys', 'workbench ready · seed ' + runSeed, 'info');
+render(performance.now());
+
+const bootHash = location.hash;
+if (bootHash.indexOf('#brain=') === 0) {
+  loadSharedBrain(bootHash.slice(7));
+} else if (bootHash === '#play' || bootHash === '#duel' || bootHash === '#collect') {
+  const m = bootHash === '#duel' ? 'duel' : bootHash === '#collect' ? 'collect' : 'reach';
+  if (m !== mode) setMode(m);
+  startTraining();
+} else if (bootHash === '#eval') {
+  setView('evaluate');
+} else if (bootHash === '#models') {
+  setView('models');
 }
 
 requestAnimationFrame((t) => {
