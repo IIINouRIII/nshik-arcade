@@ -80,6 +80,15 @@
   .teamTabs button[data-team="1"].on{background:rgba(255,159,199,.14);border-color:rgba(255,159,199,.5);color:#fff}
   canvas#net{display:block;width:100%;height:148px}
   .legend{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:7.5px;letter-spacing:.14em;text-transform:uppercase;color:#6d80a0}
+  .watchBtn{display:block;width:100%;margin-top:8px;padding:7px 8px;font-size:8.5px;letter-spacing:.14em}
+  .watchBtn.on{background:rgba(255,212,121,.12);border-color:rgba(255,212,121,.5);color:#fff}
+  .banner{
+    position:fixed;left:50%;top:74px;transform:translateX(-50%);z-index:5;
+    padding:7px 14px;border-radius:999px;border:1px solid rgba(255,212,121,.35);
+    background:rgba(8,11,20,.88);color:#ffe7b8;font-size:9px;letter-spacing:.14em;
+    text-transform:uppercase;white-space:nowrap;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  }
+  .banner[hidden]{display:none}
 
   .hint{
     position:fixed;left:0;right:0;bottom:14px;z-index:2;margin:0;text-align:center;
@@ -130,7 +139,8 @@
     .spark{display:none}
     .mut{margin-top:7px}
     .hint{display:none}
-    .toast{bottom:212px}
+    .toast{bottom:290px}
+    .banner{top:auto;bottom:250px}
   }
   @media (max-width:560px){
     .bar{padding:14px 16px;gap:8px}
@@ -189,12 +199,14 @@
     </div>
     <canvas id="net" role="img" aria-label="Weights of the selected champion neural network"></canvas>
     <div class="legend"><span>8 → 10 → 2</span><span>100 weights</span></div>
+    <button id="watch" class="watchBtn" type="button">Watch brain</button>
   </div>
 </aside>
 
-<p class="hint">space pause · 1 2 4 speed · m mode · r reset · e save brain</p>
+<p class="hint">space pause · 1 2 4 8 speed · m mode · w watch · r reset · e save brain</p>
 <a class="back" href="../index.html">← arcade</a>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="banner" id="banner" role="status" hidden></div>
 
 <div class="veil" id="veil">
   <div class="sheet">
@@ -245,6 +257,8 @@ const modeDuelBtn = document.getElementById('modeDuel');
 const mutEl = document.getElementById('mut');
 const mutValEl = document.getElementById('mutVal');
 const toastEl = document.getElementById('toast');
+const bannerEl = document.getElementById('banner');
+const watchBtn = document.getElementById('watch');
 
 const TAU = Math.PI * 2;
 const IN = 8, HID = 10, OUT = 2;
@@ -286,6 +300,10 @@ let simT = 0;
 let interT = 0;
 let last = performance.now();
 let hudT = 0;
+let netT = 0;
+let pausedFrom = 'running';
+let showcase = false;
+let snap = null;
 
 let champion = [null, null];
 let championFit = [null, null];
@@ -682,10 +700,96 @@ function startRun() {
   resetAgents();
   pauseBtn.textContent = 'Pause';
   pauseBtn.classList.remove('on');
+  showcase = false;
+  snap = null;
+  bannerEl.hidden = true;
+  watchBtn.textContent = 'Watch brain';
+  watchBtn.classList.remove('on');
   syncTabs();
   updateHud();
   drawNet();
   drawSpark();
+}
+
+function updateBanner() {
+  if (!showcase) return;
+  const team = mode === 'duel' ? (showTeam === 0 ? 'prey' : 'hunter') : 'pilot';
+  bannerEl.textContent = 'Showcase · ' + team + ' champion · gen ' + pad2(championGen[showTeam]) +
+    (mode === 'duel' ? ' · ' + tagsNow + ' tags' : '');
+}
+
+function showcaseEpisode() {
+  agents = [];
+  if (mode === 'duel') {
+    for (let i = 0; i < TEAM_SIZE; i++) agents.push(newAgent(cloneBrain(champion[0]), 0));
+    for (let i = 0; i < TEAM_SIZE; i++) agents.push(newAgent(cloneBrain(champion[1]), 1));
+  } else {
+    agents.push(newAgent(cloneBrain(champion[0]), 0));
+  }
+  placeField();
+  resetAgents();
+  simT = 0;
+  tagsNow = 0;
+  bursts = [];
+  netBrain = champion[showTeam] || agents[0].brain;
+  drawNet();
+  updateBanner();
+}
+
+function startShowcase() {
+  if (phase === 'intro') return;
+  if (!champion[0] || (mode === 'duel' && !champion[1])) {
+    toast('Train one generation first');
+    return;
+  }
+  snap = { agents, simT, phase, interT, acc, tagsNow, hitsCount };
+  showcase = true;
+  phase = 'showcase';
+  acc = 0;
+  netT = 0;
+  pauseBtn.textContent = 'Pause';
+  pauseBtn.classList.remove('on');
+  bannerEl.hidden = false;
+  watchBtn.textContent = 'Stop';
+  watchBtn.classList.add('on');
+  showcaseEpisode();
+  updateHud();
+}
+
+function stopShowcase() {
+  if (!showcase) return;
+  showcase = false;
+  bannerEl.hidden = true;
+  watchBtn.textContent = 'Watch brain';
+  watchBtn.classList.remove('on');
+  if (snap) {
+    agents = snap.agents;
+    simT = snap.simT;
+    interT = snap.interT;
+    acc = snap.acc;
+    tagsNow = snap.tagsNow;
+    hitsCount = snap.hitsCount;
+    phase = snap.phase;
+    snap = null;
+  } else {
+    phase = 'running';
+  }
+  pausedFrom = 'running';
+  const paused = phase === 'paused';
+  pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+  pauseBtn.classList.toggle('on', paused);
+  netBrain = champion[showTeam] || netBrain;
+  syncTabs();
+  drawNet();
+  drawSpark();
+  updateHud();
+}
+
+function stepShowcase(dt) {
+  simT += dt;
+  for (const a of agents) simulate(a, dt);
+  if (mode === 'duel') resolveTags();
+  if (simT >= epTime()) showcaseEpisode();
 }
 
 function setMode(m, silent) {
@@ -715,6 +819,7 @@ function toggleTeam(t) {
   drawNet();
   drawSpark();
   updateHud();
+  updateBanner();
 }
 
 /* ---------- sizing ---------- */
@@ -736,7 +841,7 @@ function resize() {
     arena.y1 = H - 34;
   } else {
     arena.x1 = W - 34;
-    arena.y1 = H - 206;
+    arena.y1 = H - 250;
   }
   arena.x1 = Math.max(arena.x0 + 120, arena.x1);
   arena.y1 = Math.max(arena.y0 + 120, arena.y1);
@@ -948,7 +1053,7 @@ function sizeNet() {
   nctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 
-function drawNet() {
+function drawNet(act) {
   const w = netCvs.clientWidth;
   const h = netCvs.clientHeight;
   if (!w || !h) return;
@@ -996,18 +1101,22 @@ function drawNet() {
     }
   }
 
-  const node = (x, y, r, fill) => {
+  const lit = (v) =>
+    (v >= 0 ? 'rgba(159,232,255,' : 'rgba(182,156,255,') +
+    (0.12 + 0.85 * Math.min(1, Math.abs(v))).toFixed(2) + ')';
+  const node = (x, y, r, fill, v) => {
+    const t = v == null ? null : Math.min(1, Math.abs(v));
     nctx.beginPath();
-    nctx.arc(x, y, r, 0, TAU);
-    nctx.fillStyle = fill;
+    nctx.arc(x, y, r + (t ? t * 2.4 : 0), 0, TAU);
+    nctx.fillStyle = t ? lit(v) : fill;
     nctx.fill();
-    nctx.strokeStyle = 'rgba(180,215,255,.45)';
+    nctx.strokeStyle = t && t > 0.45 ? 'rgba(255,255,255,.5)' : 'rgba(180,215,255,.35)';
     nctx.lineWidth = 0.8;
     nctx.stroke();
   };
-  for (let i = 0; i < IN; i++) node(xs[0], iy[i], 2.2, '#0b1626');
-  for (let hh = 0; hh < HID; hh++) node(xs[1], hy[hh], 2.4, '#12182c');
-  for (let o = 0; o < OUT; o++) node(xs[2], oy[o], 3.4, '#2a2413');
+  for (let i = 0; i < IN; i++) node(xs[0], iy[i], 2.2, '#0b1626', act ? act.inp[i] : null);
+  for (let hh = 0; hh < HID; hh++) node(xs[1], hy[hh], 2.4, '#12182c', act ? act.hid[hh] : null);
+  for (let o = 0; o < OUT; o++) node(xs[2], oy[o], 3.4, '#2a2413', act ? act.out[o] : null);
 }
 
 function drawSpark() {
@@ -1045,10 +1154,11 @@ function drawSpark() {
     if (v < min) min = v;
     if (v > max) max = v;
   }
-  const span = Math.max(1, max - min);
+  const span = max - min;
+  const flat = span < 1;
   const pts = data.map((v, i) => [
     (i / (data.length - 1)) * w,
-    h - 4 - ((v - min) / span) * (h - 10),
+    flat ? h / 2 : h - 4 - ((v - min) / span) * (h - 10),
   ]);
 
   sctx.beginPath();
@@ -1077,6 +1187,17 @@ function drawSpark() {
 }
 
 function updateHud() {
+  if (showcase) {
+    genEl.textContent = pad2(gen);
+    lab1.textContent = 'training';
+    val1.textContent = 'paused';
+    lab2.textContent = 'champion';
+    val2.textContent = 'gen ' + pad2(championGen[showTeam]);
+    lab3.textContent = mode === 'duel' ? 'team' : 'mode';
+    val3.textContent = mode === 'duel' ? (showTeam === 0 ? 'prey' : 'hunters') : 'reach';
+    updateBanner();
+    return;
+  }
   genEl.textContent = pad2(gen);
 
   if (mode === 'reach') {
@@ -1171,12 +1292,13 @@ function reveal() {
 /* ---------- events ---------- */
 
 pauseBtn.addEventListener('click', () => {
-  if (phase === 'running') {
+  if (phase === 'running' || phase === 'showcase') {
+    pausedFrom = phase;
     phase = 'paused';
     pauseBtn.textContent = 'Resume';
     pauseBtn.classList.add('on');
   } else if (phase === 'paused') {
-    phase = 'running';
+    phase = pausedFrom;
     acc = 0;
     pauseBtn.textContent = 'Pause';
     pauseBtn.classList.remove('on');
@@ -1184,7 +1306,7 @@ pauseBtn.addEventListener('click', () => {
 });
 
 speedBtn.addEventListener('click', () => {
-  speed = speed === 1 ? 2 : speed === 2 ? 4 : 1;
+  speed = speed === 1 ? 2 : speed === 2 ? 4 : speed === 4 ? 8 : 1;
   speedBtn.textContent = speed + '×';
 });
 
@@ -1194,6 +1316,7 @@ resetBtn.addEventListener('click', () => {
 });
 
 saveBtn.addEventListener('click', saveBrain);
+watchBtn.addEventListener('click', () => { if (showcase) stopShowcase(); else startShowcase(); });
 beginBtn.addEventListener('click', reveal);
 duelBtn.addEventListener('click', () => {
   setMode('duel');
@@ -1217,9 +1340,11 @@ addEventListener('keydown', (e) => {
   if (k === ' ' || k === 'spacebar') {
     e.preventDefault();
     pauseBtn.click();
-  } else if (k === '1' || k === '2' || k === '4') {
+  } else if (k === '1' || k === '2' || k === '4' || k === '8') {
     speed = Number(k);
     speedBtn.textContent = speed + '×';
+  } else if (k === 'w') {
+    watchBtn.click();
   } else if (k === 'r') {
     resetBtn.click();
   } else if (k === 'e') {
@@ -1234,7 +1359,8 @@ addEventListener('keydown', (e) => {
 addEventListener('resize', resize);
 addEventListener('orientationchange', resize);
 addEventListener('blur', () => {
-  if (phase === 'running') {
+  if (phase === 'running' || phase === 'showcase') {
+    pausedFrom = phase;
     phase = 'paused';
     pauseBtn.textContent = 'Resume';
     pauseBtn.classList.add('on');
@@ -1249,15 +1375,16 @@ function frame(now) {
   if (dt > 0.05) dt = 0.05;
   if (dt < 0) dt = 0;
 
-  if (phase === 'running') {
+  if (phase === 'running' || phase === 'showcase') {
     acc += dt * speed;
     let guard = 0;
-    while (acc >= STEP && guard < 20 && phase === 'running') {
-      stepSim(STEP);
+    while (acc >= STEP && guard < 40 && (phase === 'running' || phase === 'showcase')) {
+      if (phase === 'running') stepSim(STEP);
+      else stepShowcase(STEP);
       acc -= STEP;
       guard++;
     }
-    if (guard >= 20) acc = 0;
+    if (guard >= 40) acc = 0;
   } else if (phase === 'inter') {
     interT -= dt;
     if (interT <= 0) evolveAndStart();
@@ -1266,6 +1393,15 @@ function frame(now) {
   for (let i = bursts.length - 1; i >= 0; i--) {
     bursts[i].t += dt;
     if (bursts[i].t > 0.9) bursts.splice(i, 1);
+  }
+
+  if (showcase && (phase === 'showcase' || phase === 'paused')) {
+    netT += dt;
+    if (netT > 0.06 && phase === 'showcase') {
+      netT = 0;
+      const live = findLead(showTeam);
+      drawNet(live ? { inp: live.inp, hid: live.hid, out: live.out } : null);
+    }
   }
 
   hudT += dt;

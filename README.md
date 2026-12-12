@@ -26,10 +26,12 @@ Each brain is a tiny feed-forward net: **8 senses → 10 hidden units (tanh) →
 
 The panel shows the selected champion's weights: cyan edges excite, violet edges inhibit. **Save brain** downloads the champion as JSON, including the architecture, the fitness and every weight.
 
+**Watch brain** re-runs the champion and lights each neuron as it fires, so you can see the policy think. Training freezes while you watch; press Stop to continue where you left off.
+
 ### Controls
 
-- `space` pause · `1` `2` `4` speed · `m` switch experiment · `r` reset · `e` save brain
-- Sliders: mutation strength. Buttons: pause, speed, reset, save.
+- `space` pause · `1` `2` `4` `8` speed · `m` switch experiment · `w` watch · `r` reset · `e` save brain
+- Sliders: mutation strength. Buttons: pause, speed, reset, save, watch.
 - Deep links: `#play` starts Reach, `#duel` starts Duel.
 
 ## Run
