@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#04060d">
-<title>Neuro — two experiments in evolution</title>
-<meta name="description" content="A neuroevolution lab with two experiments: pilots learn to reach the light, and prey evolve against hunters. Small neural nets, no libraries. Save a champion brain as JSON.">
+<title>Neuro — three experiments in evolution</title>
+<meta name="description" content="A neuroevolution lab with three experiments: pilots reach the light, collect five lights, or evolve prey against hunters. Small neural nets, no libraries. Save a champion brain as JSON.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='14' cy='32' r='4' fill='%239fe8ff'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23b69cff'/%3E%3Ccircle cx='50' cy='24' r='4.5' fill='%23ffd479'/%3E%3Cpath d='M18 32 L27 32 M37 32 L46 25' stroke='%239fe8ff' stroke-width='2' stroke-linecap='round' opacity='.6'/%3E%3C/svg%3E">
 <style>
   :root{
@@ -124,11 +124,14 @@
   .copy b{font-weight:600}
   .copy .m{color:var(--mint)}
   .copy .r{color:var(--rose)}
+  .copy .g{color:var(--gold)}
   .ctaRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
   .cta{padding:12px 20px;font-size:11px;letter-spacing:.16em;background:rgba(159,232,255,.1);border-color:rgba(159,232,255,.45);color:#f2fbff}
   .cta:hover{background:rgba(159,232,255,.18)}
   .cta2{background:rgba(255,159,199,.07);border-color:rgba(255,159,199,.35)}
   .cta2:hover{background:rgba(255,159,199,.14);border-color:rgba(255,159,199,.55)}
+  .cta3{background:rgba(255,212,121,.07);border-color:rgba(255,212,121,.35)}
+  .cta3:hover{background:rgba(255,212,121,.15);border-color:rgba(255,212,121,.55)}
   .fine{margin:16px 0 0;font-size:8.5px;letter-spacing:.18em;text-transform:uppercase;color:#5f7394}
 
   @media (max-width:899px){
@@ -167,11 +170,12 @@
 <canvas id="stage" role="img" aria-label="A dark arena. Small triangles fly toward a glowing goal, or prey and hunters chase each other. A panel shows the champion neural network."></canvas>
 
 <div class="bar">
-  <div class="brand">NEURO<small>two experiments in evolution</small></div>
+  <div class="brand">NEURO<small>three experiments in evolution</small></div>
   <div class="actions">
     <div class="tabs">
       <button id="modeReach" class="tab on" type="button">Reach</button>
       <button id="modeDuel" class="tab" type="button">Duel</button>
+      <button id="modeCollect" class="tab" type="button">Collect</button>
     </div>
     <button id="pause" type="button">Pause</button>
     <button id="speed" type="button">2×</button>
@@ -213,10 +217,11 @@
     <p class="kicker">experiment 06 · neuroevolution</p>
     <h1>NEURO</h1>
     <p class="pitch">Nobody taught them. Not even once.</p>
-    <p class="copy"><b class="m">Reach</b> — 36 pilots learn to touch the light. <b class="r">Duel</b> — 18 prey and 18 hunters evolve against each other. Each brain has eight senses, ten hidden units and two outputs. They start random. The best pass their weights to the next generation.</p>
+    <p class="copy"><b class="m">Reach</b> — 36 pilots learn to touch the light. <b class="r">Duel</b> — 18 prey and 18 hunters evolve against each other. <b class="g">Collect</b> — six lights, one swarm. Each brain has eight senses, ten hidden units and two outputs. They start random. The best pass their weights to the next generation.</p>
     <div class="ctaRow">
       <button class="cta" id="begin" type="button">Begin: reach</button>
       <button class="cta cta2" id="duelBtn" type="button">Prey vs hunters</button>
+      <button class="cta cta3" id="collectBtn" type="button">Collect lights</button>
     </div>
     <p class="fine">no training data · no server · 100 weights per brain</p>
   </div>
@@ -236,6 +241,7 @@ const sctx = sparkCvs.getContext('2d');
 const veil = document.getElementById('veil');
 const beginBtn = document.getElementById('begin');
 const duelBtn = document.getElementById('duelBtn');
+const collectBtn = document.getElementById('collectBtn');
 const pauseBtn = document.getElementById('pause');
 const speedBtn = document.getElementById('speed');
 const resetBtn = document.getElementById('reset');
@@ -254,6 +260,7 @@ const tabPrey = document.getElementById('tabPrey');
 const tabHunt = document.getElementById('tabHunt');
 const modeReachBtn = document.getElementById('modeReach');
 const modeDuelBtn = document.getElementById('modeDuel');
+const modeCollectBtn = document.getElementById('modeCollect');
 const mutEl = document.getElementById('mut');
 const mutValEl = document.getElementById('mutVal');
 const toastEl = document.getElementById('toast');
@@ -267,12 +274,15 @@ const TEAM_SIZE = 18;
 const STEP = 1 / 60;
 const EP_REACH = 6;
 const EP_DUEL = 8;
+const EP_COLLECT = 7;
 const TURN = 8.2;
 const THRUST = 480;
 const DRAG = 2;
 const MAXV = 260;
 const GOAL_R = 34;
 const TAG_R = 22;
+const ORB_COUNT = 6;
+const ORB_R = 34;
 const IMMUNE_T = 1.4;
 const BOUND = 22;
 
@@ -313,6 +323,8 @@ let lastAvg = [null, null];
 let history = [[], []];
 let hitsCount = 0;
 let tagsNow = 0;
+let orbs = [];
+let collected = 0;
 let netBrain = null;
 let mutScale = 1;
 
@@ -321,7 +333,7 @@ let toastTimer = 0;
 
 const teamRGB = (t) => (t === 0 ? '143,240,207' : '255,159,199');
 const modeTeams = () => (mode === 'duel' ? [0, 1] : [0]);
-const epTime = () => (mode === 'duel' ? EP_DUEL : EP_REACH);
+const epTime = () => (mode === 'duel' ? EP_DUEL : mode === 'collect' ? EP_COLLECT : EP_REACH);
 
 /* ---------- brains ---------- */
 
@@ -392,7 +404,7 @@ function newAgent(brain, team) {
     team,
     brain,
     fit: 0, startDist: 1, minDist: 1, reachedAt: -1,
-    tags: 0, survived: 0, immune: 0,
+    tags: 0, survived: 0, immune: 0, orbs: 0,
     trail: [], trailT: 0,
     inp: new Float32Array(IN),
     hid: new Float32Array(HID),
@@ -417,6 +429,7 @@ function resetAgents() {
     a.tags = 0;
     a.survived = 0;
     a.immune = 0;
+    a.orbs = 0;
     a.fit = 0;
     a.trail.length = 0;
     a.trailT = 0;
@@ -442,6 +455,54 @@ function placeField() {
   preyStart.y = clamp(py, arena.y0 + 30, arena.y1 - 30);
   hunterStart.x = clamp(cx * 2 - px, arena.x0 + 30, arena.x1 - 30);
   hunterStart.y = clamp(cy * 2 - py, arena.y0 + 30, arena.y1 - 30);
+  if (mode === 'collect') placeOrbs();
+}
+
+function placeOrbs() {
+  orbs = [];
+  for (let i = 0; i < ORB_COUNT; i++) {
+    let x = arena.x0 + 40, y = arena.y0 + 40, ok = false;
+    for (let t = 0; t < 24 && !ok; t++) {
+      x = rand(arena.x0 + 30, arena.x1 - 30);
+      y = rand(arena.y0 + 30, arena.y1 - 30);
+      ok = Math.hypot(x - start.x, y - start.y) > 90;
+      if (ok) {
+        for (const o of orbs) {
+          if (Math.hypot(o.x - x, o.y - y) < 110) { ok = false; break; }
+        }
+      }
+    }
+    orbs.push({ x, y });
+  }
+}
+
+function respawnOrb(o) {
+  for (let t = 0; t < 24; t++) {
+    const x = rand(arena.x0 + 30, arena.x1 - 30);
+    const y = rand(arena.y0 + 30, arena.y1 - 30);
+    let ok = true;
+    for (const a of agents) {
+      if (Math.hypot(a.x - x, a.y - y) < 110) { ok = false; break; }
+    }
+    if (ok) {
+      for (const b of orbs) {
+        if (b !== o && Math.hypot(b.x - x, b.y - y) < 110) { ok = false; break; }
+      }
+    }
+    if (ok) { o.x = x; o.y = y; return; }
+  }
+  o.x = rand(arena.x0 + 30, arena.x1 - 30);
+  o.y = rand(arena.y0 + 30, arena.y1 - 30);
+}
+
+function nearestOrb(a) {
+  let best = null;
+  let bd = Infinity;
+  for (const o of orbs) {
+    const d = Math.hypot(o.x - a.x, o.y - a.y);
+    if (d < bd) { bd = d; best = o; }
+  }
+  return best ? { x: best.x, y: best.y, d: bd } : null;
 }
 
 function findLead(team) {
@@ -495,6 +556,10 @@ function simulate(a, dt) {
     if (!e) return;
     tx = e.x; ty = e.y; dist = e.d;
     if (a.team === 1 && dist < a.minDist) a.minDist = dist;
+  } else if (mode === 'collect') {
+    const o = nearestOrb(a);
+    if (!o) return;
+    tx = o.x; ty = o.y; dist = o.d;
   } else {
     tx = goal.x; ty = goal.y;
     dist = Math.hypot(tx - a.x, ty - a.y);
@@ -568,6 +633,19 @@ function simulate(a, dt) {
       bursts.push({ x: goal.x, y: goal.y, t: 0, col: '255,212,121' });
     }
     a.fit = (a.startDist - a.minDist) + (a.reachedAt >= 0 ? 120 + 80 * (1 - a.reachedAt / EP_REACH) : 0);
+  } else if (mode === 'collect') {
+    for (const o of orbs) {
+      if (Math.hypot(o.x - a.x, o.y - a.y) < ORB_R) {
+        a.orbs += 1;
+        collected += 1;
+        bursts.push({ x: o.x, y: o.y, t: 0, col: '255,212,121' });
+        respawnOrb(o);
+        break;
+      }
+    }
+    const no = nearestOrb(a);
+    const nd = no ? no.d : 999;
+    a.fit = a.orbs * 260 + Math.max(0, 320 - nd) * 0.35;
   } else if (a.team === 0) {
     if (a.immune > 0) a.immune -= dt;
     else a.survived += dt;
@@ -667,6 +745,7 @@ function evolveAndStart() {
   simT = 0;
   tagsNow = 0;
   hitsCount = 0;
+  collected = 0;
   acc = 0;
   phase = 'running';
   updateHud();
@@ -690,6 +769,8 @@ function startRun() {
   history = [[], []];
   hitsCount = 0;
   tagsNow = 0;
+  collected = 0;
+  orbs = [];
   bursts = [];
   showTeam = 0;
   netBrain = agents[0].brain;
@@ -714,8 +795,8 @@ function startRun() {
 function updateBanner() {
   if (!showcase) return;
   const team = mode === 'duel' ? (showTeam === 0 ? 'prey' : 'hunter') : 'pilot';
-  bannerEl.textContent = 'Showcase · ' + team + ' champion · gen ' + pad2(championGen[showTeam]) +
-    (mode === 'duel' ? ' · ' + tagsNow + ' tags' : '');
+  const extra = mode === 'duel' ? ' · ' + tagsNow + ' tags' : mode === 'collect' ? ' · ' + collected + ' orbs' : '';
+  bannerEl.textContent = 'Showcase · ' + team + ' champion · gen ' + pad2(championGen[showTeam]) + extra;
 }
 
 function showcaseEpisode() {
@@ -730,6 +811,7 @@ function showcaseEpisode() {
   resetAgents();
   simT = 0;
   tagsNow = 0;
+  collected = 0;
   bursts = [];
   netBrain = champion[showTeam] || agents[0].brain;
   drawNet();
@@ -742,7 +824,7 @@ function startShowcase() {
     toast('Train one generation first');
     return;
   }
-  snap = { agents, simT, phase, interT, acc, tagsNow, hitsCount };
+  snap = { agents, simT, phase, interT, acc, tagsNow, hitsCount, collected };
   showcase = true;
   phase = 'showcase';
   acc = 0;
@@ -769,6 +851,7 @@ function stopShowcase() {
     acc = snap.acc;
     tagsNow = snap.tagsNow;
     hitsCount = snap.hitsCount;
+    collected = snap.collected;
     phase = snap.phase;
     snap = null;
   } else {
@@ -797,13 +880,15 @@ function setMode(m, silent) {
   mode = m;
   startRun();
   if (!silent) {
-    toast(m === 'duel' ? 'Duel · 18 prey vs 18 hunters' : 'Reach · 36 pilots, one goal');
+    toast(m === 'duel' ? 'Duel · 18 prey vs 18 hunters' :
+      m === 'collect' ? 'Collect · six lights, 36 pilots' : 'Reach · 36 pilots, one goal');
   }
 }
 
 function syncTabs() {
   modeReachBtn.classList.toggle('on', mode === 'reach');
   modeDuelBtn.classList.toggle('on', mode === 'duel');
+  modeCollectBtn.classList.toggle('on', mode === 'collect');
   teamTabs.hidden = mode !== 'duel';
   tabPrey.classList.toggle('on', showTeam === 0);
   tabHunt.classList.toggle('on', showTeam === 1);
@@ -854,6 +939,10 @@ function resize() {
   for (const p of [start, goal, preyStart, hunterStart]) {
     p.x = clamp(p.x, arena.x0 + 20, arena.x1 - 20);
     p.y = clamp(p.y, arena.y0 + 20, arena.y1 - 20);
+  }
+  for (const o of orbs) {
+    o.x = clamp(o.x, arena.x0 + 20, arena.x1 - 20);
+    o.y = clamp(o.y, arena.y0 + 20, arena.y1 - 20);
   }
 
   buildBg();
@@ -934,6 +1023,28 @@ function drawGoal(now) {
   ctx.fillStyle = 'rgba(255,212,121,.42)';
   ctx.fillText('GOAL', goal.x, goal.y + 47);
   ctx.restore();
+}
+
+function drawOrbs(now) {
+  for (const o of orbs) {
+    const pulse = (Math.sin(now * 0.0026 + o.x * 0.01) + 1) * 0.5;
+    const g = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, 52);
+    g.addColorStop(0, 'rgba(255,212,121,.22)');
+    g.addColorStop(1, 'rgba(255,212,121,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, 52, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,212,121,.6)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, 12 + pulse * 2, 0, TAU);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,240,205,.95)';
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, 3.4, 0, TAU);
+    ctx.fill();
+  }
 }
 
 function drawSensor(from, to, rgb) {
@@ -1026,6 +1137,16 @@ function render(now) {
     const lead = findLead(0);
     const hot = lead && phase !== 'intro' ? lead : null;
     if (hot) drawSensor(hot, goal, '255,212,121');
+    for (const a of agents) drawTrail(a, a === hot);
+    for (const a of agents) drawAgent(a, a === hot);
+  } else if (mode === 'collect') {
+    drawOrbs(now);
+    const lead = findLead(0);
+    const hot = lead && phase !== 'intro' ? lead : null;
+    if (hot) {
+      const t = nearestOrb(hot);
+      if (t) drawSensor(hot, t, '255,212,121');
+    }
     for (const a of agents) drawTrail(a, a === hot);
     for (const a of agents) drawAgent(a, a === hot);
   } else {
@@ -1128,7 +1249,7 @@ function drawSpark() {
   sctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   sctx.clearRect(0, 0, w, h);
 
-  const rgb = mode === 'reach' ? '159,232,255' : teamRGB(showTeam);
+  const rgb = mode === 'reach' ? '159,232,255' : mode === 'collect' ? '255,212,121' : teamRGB(showTeam);
   const data = history[showTeam] || [];
 
   sctx.strokeStyle = 'rgba(150,185,235,.35)';
@@ -1211,6 +1332,17 @@ function updateHud() {
     lab3.textContent = 'last avg';
     val1.textContent = best ? String(Math.round(best)) : '—';
     val2.textContent = hits + '/' + POP;
+    val3.textContent = lastAvg[0] == null ? '—' : String(Math.round(lastAvg[0]));
+  } else if (mode === 'collect') {
+    const lead = findLead(0);
+    let best = bestEver[0] || 0;
+    if (phase === 'running' && lead && lead.fit > best) best = lead.fit;
+
+    lab1.textContent = 'best';
+    lab2.textContent = 'orbs';
+    lab3.textContent = 'last avg';
+    val1.textContent = best ? String(Math.round(best)) : '—';
+    val2.textContent = String(collected);
     val3.textContent = lastAvg[0] == null ? '—' : String(Math.round(lastAvg[0]));
   } else {
     const p = findLead(0);
@@ -1325,6 +1457,8 @@ duelBtn.addEventListener('click', () => {
 
 modeReachBtn.addEventListener('click', () => setMode('reach'));
 modeDuelBtn.addEventListener('click', () => setMode('duel'));
+modeCollectBtn.addEventListener('click', () => setMode('collect'));
+collectBtn.addEventListener('click', () => { setMode('collect'); reveal(); });
 tabPrey.addEventListener('click', () => toggleTeam(0));
 tabHunt.addEventListener('click', () => toggleTeam(1));
 
@@ -1350,7 +1484,8 @@ addEventListener('keydown', (e) => {
   } else if (k === 'e') {
     saveBrain();
   } else if (k === 'm') {
-    setMode(mode === 'duel' ? 'reach' : 'duel');
+    const order = ['reach', 'duel', 'collect'];
+    setMode(order[(order.indexOf(mode) + 1) % order.length]);
   } else if (k === 'enter' && phase === 'intro') {
     reveal();
   }
@@ -1420,6 +1555,9 @@ phase = 'intro';
 updateHud();
 if (location.hash === '#duel') {
   setMode('duel');
+  reveal();
+} else if (location.hash === '#collect') {
+  setMode('collect');
   reveal();
 } else if (location.hash === '#play') {
   reveal();
