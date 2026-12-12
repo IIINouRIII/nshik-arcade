@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#04060d">
+<title>NShik Arcade — small games</title>
+<meta name="description" content="Six small browser games and toys: a comet dodger, a two-player duel, a daily 3D puzzle, a generative poster studio, a jelly toy, and a neural net that learns in front of you.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='40' cy='24' r='9' fill='%23eaf7ff'/%3E%3Cpath d='M36 30 L8 56' stroke='%2370d6ff' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --ink:#eaf3ff;
+    --dim:#8ea4c6;
+    --line:rgba(150,185,235,.14);
+    --cyan:#9fe8ff;
+    --violet:#b69cff;
+    --gold:#ffd479;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:#04060d;color:var(--ink);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(900px 500px at 18% -10%,rgba(70,130,240,.12),transparent 70%),
+                     radial-gradient(800px 460px at 92% 18%,rgba(140,90,240,.10),transparent 70%);
+    background-attachment:fixed;
+  }
+  .wrap{width:min(1080px,92vw);margin:0 auto}
+  header{padding:72px 0 0}
+  .kicker{margin:0 0 18px;font-size:10px;font-weight:600;letter-spacing:.36em;text-transform:uppercase;color:var(--dim)}
+  h1{margin:0;font-size:clamp(42px,6.4vw,78px);font-weight:250;letter-spacing:-.02em;line-height:1.04}
+  h1 span{background:linear-gradient(100deg,var(--cyan),var(--violet) 70%,#f0e6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{margin:22px 0 0;max-width:54ch;color:var(--dim);font-size:15px;line-height:1.8}
+  .lede b{color:var(--ink);font-weight:500}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px;margin:54px auto 0}
+  .card{
+    display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:18px;overflow:hidden;
+    background:rgba(255,255,255,.018);
+    transition:transform .3s ease,border-color .3s ease,box-shadow .3s ease;
+  }
+  .card:hover{transform:translateY(-5px);border-color:rgba(150,220,255,.32);box-shadow:0 24px 70px rgba(0,0,0,.55)}
+  .card:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+  .art{position:relative;aspect-ratio:400/220;border-bottom:1px solid var(--line);background:#060a13;overflow:hidden}
+  .art svg{display:block;width:100%;height:100%}
+  .tag{position:absolute;top:12px;left:14px;padding:4px 9px 5px;border-radius:999px;border:1px solid rgba(150,185,235,.18);background:rgba(4,7,14,.6);color:var(--dim);font-size:9px;letter-spacing:.18em;text-transform:uppercase}
+  .body{padding:18px 20px 22px}
+  h2{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 8px;font-size:18px;font-weight:500;letter-spacing:.01em}
+  .arrow{color:var(--cyan);opacity:.5;transition:opacity .25s ease,transform .25s ease}
+  .card:hover .arrow{opacity:1;transform:translateX(3px)}
+  .body p{margin:0;color:var(--dim);font-size:13.5px;line-height:1.65}
+
+  footer{margin:64px auto 0;padding:26px 0 44px;border-top:1px solid var(--line);color:#6d80a0;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase}
+  footer span{color:#8fa3c4}
+
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    .card,.arrow{transition:none}
+  }
+  @media (max-width:560px){
+    header{padding-top:48px}
+    .grid{margin-top:38px;gap:16px}
+    .lede{font-size:14px}
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <p class="kicker">NShik Arcade</p>
+  <h1>Small games,<br><span>made for fun.</span></h1>
+  <p class="lede">No accounts. No ads. Six things that exist <b>only to be played with</b> — a comet dodger, a duel for two, a daily 3D puzzle, a poster studio, a jelly toy, and an AI that learns in front of you.</p>
+</header>
+
+<main class="wrap grid">
+
+  <a class="card" href="./comet/index.html">
+    <div class="art">
+      <svg viewBox="0 0 400 220" aria-hidden="true">
+        <defs>
+          <radialGradient id="cHead" cx="50%" cy="50%" r="50%">
+            <stop offset="0" stop-color="#ffffff"/>
+            <stop offset=".35" stop-color="#9fe8ff"/>
+            <stop offset="1" stop-color="#9fe8ff" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="cTail" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#7aa8ff" stop-opacity="0"/>
+            <stop offset=".5" stop-color="#9fe8ff" stop-opacity=".5"/>
+            <stop offset="1" stop-color="#ffffff" stop-opacity=".95"/>
+          </linearGradient>
+        </defs>
+        <rect width="400" height="220" fill="#060a13"/>
+        <circle cx="54" cy="40" r="1.4" fill="#cfe0f5" opacity=".5"/>
+        <circle cx="330" cy="170" r="1.2" fill="#cfe0f5" opacity=".4"/>
+        <circle cx="250" cy="34" r="1" fill="#cfe0f5" opacity=".35"/>
+        <circle cx="90" cy="170" r="1.1" fill="#cfe0f5" opacity=".3"/>
+        <path d="M40 204 C 130 170, 210 120, 300 66" fill="none" stroke="url(#cTail)" stroke-width="9" stroke-linecap="round"/>
+        <circle cx="312" cy="58" r="40" fill="url(#cHead)" opacity=".9"/>
+        <circle cx="312" cy="58" r="5.4" fill="#ffffff"/>
+      </svg>
+      <span class="tag">arcade · one player</span>
+    </div>
+    <div class="body">
+      <h2>Comet <span class="arrow">→</span></h2>
+      <p>Collect light, dodge the dark, reach the next sector. A new seeded daily run every day.</p>
+    </div>
+  </a>
+
+  <a class="card" href="./ring-out/index.html">
+    <div class="art">
+      <svg viewBox="0 0 400 220" aria-hidden="true">
+        <defs>
+          <linearGradient id="rRim" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#8ff0cf" stop-opacity=".9"/>
+            <stop offset=".55" stop-color="#7fdcff" stop-opacity=".5"/>
+            <stop offset="1" stop-color="#b69cff" stop-opacity=".8"/>
+          </linearGradient>
+        </defs>
+        <rect width="400" height="220" fill="#060a13"/>
+        <ellipse cx="200" cy="126" rx="136" ry="56" fill="none" stroke="url(#rRim)" stroke-width="7" stroke-linecap="round" stroke-dasharray="360 96" transform="rotate(-8 200 126)"/>
+        <circle cx="125" cy="110" r="4" fill="#8ff0cf"/>
+        <path d="M110 120 L82 134" stroke="#8ff0cf" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+        <circle cx="276" cy="142" r="4" fill="#ff9fc7"/>
+        <path d="M293 131 L318 117" stroke="#ff9fc7" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+      </svg>
+      <span class="tag">arcade · two players</span>
+    </div>
+    <div class="body">
+      <h2>Ring Out <span class="arrow">→</span></h2>
+      <p>Two ships, one shrinking ring. Dash your friend off the edge. Keyboard or touch.</p>
+    </div>
+  </a>
+
+  <a class="card" href="./pack-box/index.html">
+    <div class="art">
+      <svg viewBox="0 0 400 220" aria-hidden="true">
+        <rect width="400" height="220" fill="#060a13"/>
+        <g stroke="#9fe8ff" stroke-opacity=".16" fill="none">
+          <path d="M200 44 L300 90 L200 136 L100 90 Z"/>
+          <path d="M200 96 L300 142 L200 188 L100 142 Z"/>
+          <path d="M100 90 L100 142 M300 90 L300 142 M200 136 L200 188"/>
+        </g>
+        <g>
+          <path d="M172 82 L200 95 L200 123 L172 110 Z" fill="#ffd479" opacity=".9"/>
+          <path d="M200 95 L228 82 L228 110 L200 123 Z" fill="#ffb84a" opacity=".85"/>
+          <path d="M172 82 L200 69 L228 82 L200 95 Z" fill="#ffe7a8" opacity=".95"/>
+        </g>
+        <g>
+          <path d="M204 108 L232 121 L232 149 L204 136 Z" fill="#8ff0cf" opacity=".85"/>
+          <path d="M232 121 L260 108 L260 136 L232 149 Z" fill="#5fd6b0" opacity=".8"/>
+          <path d="M204 108 L232 95 L260 108 L232 121 Z" fill="#c9ffe9" opacity=".9"/>
+        </g>
+        <g>
+          <path d="M140 118 L168 131 L168 159 L140 146 Z" fill="#b69cff" opacity=".8"/>
+          <path d="M168 131 L196 118 L196 146 L168 159 Z" fill="#9379e6" opacity=".8"/>
+          <path d="M140 118 L168 105 L196 118 L168 131 Z" fill="#e2d4ff" opacity=".9"/>
+        </g>
+      </svg>
+      <span class="tag">puzzle · daily</span>
+    </div>
+    <div class="body">
+      <h2>Box Fit <span class="arrow">→</span></h2>
+      <p>Fit every polycube into a 3×3×3 box. One guaranteed-solvable puzzle per day.</p>
+    </div>
+  </a>
+
+  <a class="card" href="./poster/index.html">
+    <div class="art">
+      <svg viewBox="0 0 400 220" aria-hidden="true">
+        <defs>
+          <linearGradient id="pA" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#7fdcff" stop-opacity=".55"/>
+            <stop offset="1" stop-color="#7fdcff" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="pB" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#b69cff" stop-opacity=".55"/>
+            <stop offset="1" stop-color="#b69cff" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="pC" x1="1" y1="1" x2="0" y2="0">
+            <stop offset="0" stop-color="#ffd479" stop-opacity=".5"/>
+            <stop offset="1" stop-color="#ffd479" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <rect width="400" height="220" fill="#060a13"/>
+        <circle cx="150" cy="118" r="86" fill="url(#pA)"/>
+        <circle cx="244" cy="88" r="92" fill="url(#pB)"/>
+        <circle cx="300" cy="152" r="64" fill="url(#pC)"/>
+        <circle cx="150" cy="118" r="86" fill="none" stroke="#9fe8ff" stroke-opacity=".28" stroke-dasharray="2 7"/>
+        <circle cx="244" cy="88" r="92" fill="none" stroke="#e6dcff" stroke-opacity=".2" stroke-dasharray="1 9"/>
+        <circle cx="150" cy="118" r="2.4" fill="#9fe8ff"/>
+        <circle cx="244" cy="88" r="2" fill="#ffe7a8"/>
+      </svg>
+      <span class="tag">toy · generative</span>
+    </div>
+    <div class="body">
+      <h2>Seed Press <span class="arrow">→</span></h2>
+      <p>A poster from a seed, a palette and a mood. Export it as PNG or SVG.</p>
+    </div>
+  </a>
+
+  <a class="card" href="./jelly/index.html">
+    <div class="art">
+      <svg viewBox="0 0 400 220" aria-hidden="true">
+        <rect width="400" height="220" fill="#060a13"/>
+        <path d="M96 152 c-14 -46 18 -84 66 -84 44 0 76 26 78 64 2 30 -26 48 -70 48 -40 0 -64 -10 -74 -28 z" fill="#ff9fc7" opacity=".78"/>
+        <ellipse cx="126" cy="96" rx="20" ry="11" fill="#ffffff" opacity=".18" transform="rotate(-24 126 96)"/>
+        <path d="M226 160 c-10 -34 14 -62 50 -62 34 0 56 20 58 48 2 24 -20 38 -54 38 -30 0 -48 -8 -54 -24 z" fill="#8ff0cf" opacity=".74"/>
+        <ellipse cx="254" cy="110" rx="15" ry="8" fill="#ffffff" opacity=".2" transform="rotate(-20 254 110)"/>
+        <circle cx="308" cy="76" r="20" fill="#ffd479" opacity=".8"/>
+        <ellipse cx="300" cy="70" rx="7" ry="4" fill="#ffffff" opacity=".22"/>
+      </svg>
+      <span class="tag">toy · physics</span>
+    </div>
+    <div class="body">
+      <h2>Jelly <span class="arrow">→</span></h2>
+      <p>Soft bodies you can grab, stretch and throw. Pure physics, no goal.</p>
+    </div>
+  </a>
+
+  <a class="card" href="./neuro/index.html">
+    <div class="art">
+      <svg viewBox="0 0 400 220" aria-hidden="true">
+        <rect width="400" height="220" fill="#060a13"/>
+        <g stroke-linecap="round" fill="none">
+          <g stroke="#9fe8ff" stroke-opacity=".2">
+            <path d="M96 62 L176 50 M96 62 L176 82 M96 96 L176 82 M96 96 L176 112"/>
+            <path d="M96 130 L176 112 M96 130 L176 142 M96 164 L176 142 M96 164 L176 172"/>
+            <path d="M96 62 L176 142 M96 164 L176 50"/>
+          </g>
+          <g stroke="#b69cff" stroke-opacity=".26">
+            <path d="M176 50 L252 92 M176 82 L252 92 M176 112 L252 92"/>
+            <path d="M176 142 L252 132 M176 172 L252 132 M176 82 L252 132"/>
+            <path d="M252 92 L310 110" stroke-dasharray="2 7"/>
+          </g>
+        </g>
+        <g fill="#0b1626" stroke="#9fe8ff" stroke-opacity=".6">
+          <circle cx="96" cy="62" r="3.4"/>
+          <circle cx="96" cy="96" r="3.4"/>
+          <circle cx="96" cy="130" r="3.4"/>
+          <circle cx="96" cy="164" r="3.4"/>
+        </g>
+        <g fill="#12182c" stroke="#b69cff" stroke-opacity=".6">
+          <circle cx="176" cy="50" r="3.6"/>
+          <circle cx="176" cy="82" r="3.6"/>
+          <circle cx="176" cy="112" r="3.6"/>
+          <circle cx="176" cy="142" r="3.6"/>
+          <circle cx="176" cy="172" r="3.6"/>
+        </g>
+        <g fill="#2a2413" stroke="#ffd479" stroke-opacity=".8">
+          <circle cx="252" cy="92" r="4.4"/>
+          <circle cx="252" cy="132" r="4.4"/>
+        </g>
+        <circle cx="330" cy="110" r="34" fill="#ffd479" opacity=".06"/>
+        <circle cx="330" cy="110" r="19" fill="none" stroke="#ffd479" stroke-opacity=".55" stroke-dasharray="4 7"/>
+        <path d="M337 110 L325 103 L325 117 Z" fill="#ffd479" opacity=".95"/>
+      </svg>
+      <span class="tag">experiment · neural net</span>
+    </div>
+    <div class="body">
+      <h2>Neuro <span class="arrow">→</span></h2>
+      <p>36 small brains learn to reach the light. Nobody programs them. Save the best brain as JSON.</p>
+    </div>
+  </a>
+
+</main>
+
+<footer class="wrap">
+  Built by <span>NShik</span> · plain canvas and no libraries · sound optional
+</footer>
+
+</body>
+</html>

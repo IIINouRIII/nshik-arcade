@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04060d">
+<title>Jelly — a soft toy</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cellipse cx='32' cy='38' rx='20' ry='16' fill='%23ff9ec7'/%3E%3Cellipse cx='26' cy='30' rx='6' ry='4' fill='%23ffe0ee'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --ink:#eaf3ff;
+    --dim:#8ba0bf;
+    --line:rgba(150,185,235,.16);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;background:#04060d;color:var(--ink);overflow:hidden;
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+  }
+  canvas#stage{position:fixed;inset:0;display:block;touch-action:none;cursor:grab}
+  canvas#stage:active{cursor:grabbing}
+
+  .bar{
+    position:fixed;top:0;left:0;right:0;z-index:2;
+    display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:18px 22px;pointer-events:none;
+  }
+  .brand{font-size:12px;letter-spacing:.34em;font-weight:600;color:#d9e8ff}
+  .brand small{display:block;margin-top:4px;font-size:9px;letter-spacing:.24em;font-weight:500;color:var(--dim);text-transform:uppercase}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto}
+  button{
+    font:inherit;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);
+    background:rgba(120,160,220,.06);border:1px solid var(--line);border-radius:999px;
+    padding:8px 14px;cursor:pointer;transition:background .2s,border-color .2s;
+  }
+  button:hover{background:rgba(120,180,255,.14);border-color:rgba(150,200,255,.4)}
+  button:focus-visible{outline:2px solid #9fe8ff;outline-offset:3px}
+  button[disabled]{opacity:.4;cursor:default}
+
+  .back{position:fixed;left:16px;bottom:12px;z-index:6;color:rgba(150,175,215,.5);font-size:10px;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;transition:color .2s}
+  .back:hover{color:#eaf3ff}
+  .back:focus-visible{outline:2px solid #9fe8ff;outline-offset:3px}
+  .hint{
+    position:fixed;left:0;right:0;bottom:14px;z-index:2;margin:0;padding:0 16px;
+    text-align:center;color:rgba(150,175,215,.5);font-size:11px;letter-spacing:.1em;
+    pointer-events:none;
+  }
+  @media (max-width:600px){
+    .bar{padding:14px 16px}
+    .hint{display:block;font-size:9px;letter-spacing:.04em}
+  }
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="Soft jelly blobs. Drag one to pull it, and click empty space to drop a new jelly."></canvas>
+
+<div class="bar">
+  <div class="brand">JELLY<small>a soft toy</small></div>
+  <div class="actions">
+    <button id="add" type="button">Add jelly</button>
+    <button id="grav" type="button">Gravity: on</button>
+    <button id="reset" type="button">Reset</button>
+  </div>
+</div>
+<p class="hint" id="hint">drag a jelly to pull it · click empty space to drop one · G gravity · R reset</p>
+<a class="back" href="../index.html">← arcade</a>
+
+<script>
+(() => {
+'use strict';
+
+const cvs = document.getElementById('stage');
+const ctx = cvs.getContext('2d');
+const addBtn = document.getElementById('add');
+const gravBtn = document.getElementById('grav');
+const resetBtn = document.getElementById('reset');
+const hintEl = document.getElementById('hint');
+
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const rand = (a, b) => a + Math.random() * (b - a);
+
+const MAX = 8;
+const BOUND = 10;
+const FLOOR = 58;
+const SUB_DT = 1 / 120;
+const GRAV = 1200;
+const DAMP = 0.996;
+const K_SHAPE = 260;
+const K_NEI = 0.18;
+const K_GRAB = 380;
+const C_GRAB = 42;
+const AMAX = 22000;
+const AMAX2 = AMAX * AMAX;
+
+const PALETTE = [
+  { c: '#ff9ec7', l: '#ffd7e7', d: '#b74b73' },
+  { c: '#8ff0cf', l: '#d4fff1', d: '#3f9b7e' },
+  { c: '#ffd479', l: '#fff0c9', d: '#b98a2f' },
+  { c: '#c9b8ff', l: '#ece4ff', d: '#7a64b8' },
+  { c: '#9fe8ff', l: '#dcf6ff', d: '#4f92ad' },
+  { c: '#ffb38a', l: '#ffe1cf', d: '#b56a3f' },
+];
+
+const HINT = 'drag a jelly to pull it \u00b7 click empty space to drop one \u00b7 G gravity \u00b7 R reset';
+
+let W = 0, H = 0, DPR = 1;
+let bg = null, vig = null, glows = [];
+
+let blobs = [];
+let colorIdx = 0;
+let gravityOn = true;
+let hintTimer = 0;
+
+const ptr = { x: 0, y: 0 };
+let grabbed = null;      // { blob, i }
+let down = false;
+let moved = 0;
+let downAt = 0;
+let anchor = { x: 0, y: 0 };
+
+/* ---------- scene setup ---------- */
+
+function resize() {
+  W = innerWidth;
+  H = innerHeight;
+  DPR = Math.min(2, devicePixelRatio || 1);
+  cvs.width = Math.round(W * DPR);
+  cvs.height = Math.round(H * DPR);
+  cvs.style.width = W + 'px';
+  cvs.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#080b15');
+  bg.addColorStop(0.55, '#050811');
+  bg.addColorStop(1, '#03050b');
+
+  vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.78);
+  vig.addColorStop(0, 'rgba(2,4,10,0)');
+  vig.addColorStop(1, 'rgba(2,4,10,0.55)');
+
+  const soft = [
+    [W * 0.16, H * 0.88, Math.max(W, H) * 0.55, 'rgba(255,158,199,0.055)'],
+    [W * 0.84, H * 0.16, Math.max(W, H) * 0.5, 'rgba(143,240,207,0.045)'],
+    [W * 0.52, H * 1.05, Math.max(W, H) * 0.5, 'rgba(201,184,255,0.04)'],
+  ];
+  glows = soft.map(([x, y, r, c]) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, c);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    return g;
+  });
+
+  for (const b of blobs) {
+    for (const p of b.pts) {
+      p.x = clamp(p.x, BOUND, W - BOUND);
+      p.y = clamp(p.y, BOUND, H - FLOOR);
+      p.px = clamp(p.px, BOUND, W - BOUND);
+      p.py = clamp(p.py, BOUND, H - FLOOR);
+    }
+  }
+  if (grabbed) {
+    ptr.x = clamp(ptr.x, BOUND, W - BOUND);
+    ptr.y = clamp(ptr.y, BOUND, H - FLOOR);
+  }
+}
+
+function createBlob(x, y, r, pal) {
+  const n = 20;
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU;
+    const j = 1 + rand(-0.025, 0.025);
+    const ox = Math.cos(a) * r * j;
+    const oy = Math.sin(a) * r * j;
+    pts.push({ x: x + ox, y: y + oy, px: x + ox, py: y + oy, ox, oy });
+  }
+  const rest = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n];
+    rest.push(Math.hypot(b.x - a.x, b.y - a.y));
+  }
+  return { r, pal, pts, rest, grab: -1 };
+}
+
+function addJelly(x, y, r) {
+  if (blobs.length >= MAX) {
+    flash('Maximum is 8 jellies.');
+    return false;
+  }
+  x = clamp(x, 40, W - 40);
+  y = clamp(y, 60, H - 60);
+  const pal = PALETTE[colorIdx++ % PALETTE.length];
+  blobs.push(createBlob(x, y, r, pal));
+  updateAddLabel();
+  return true;
+}
+
+function resetScene() {
+  blobs = [];
+  colorIdx = 0;
+  gravityOn = true;
+  grabbed = null;
+  down = false;
+  moved = 0;
+  const base = clamp(Math.min(W, H) * 0.105, 42, 74);
+  addJelly(W * 0.32, H - FLOOR - base - 90, base);
+  addJelly(W * 0.53, H - FLOOR - base * 0.8 - 160, base * 0.8);
+  addJelly(W * 0.68, H - FLOOR - base * 0.68 - 30, base * 0.68);
+  updateGravityLabel();
+  updateAddLabel();
+  hintEl.textContent = HINT;
+}
+
+/* ---------- input ---------- */
+
+function pick(x, y) {
+  let best = null;
+  let bd = Infinity;
+  for (const b of blobs) {
+    const c = centroid(b);
+    const d = Math.hypot(c.x - x, c.y - y);
+    if (d < b.r + 8 && d < bd) { bd = d; best = b; }
+  }
+  if (!best) return null;
+  let idx = 0;
+  let pd = Infinity;
+  for (let i = 0; i < best.pts.length; i++) {
+    const p = best.pts[i];
+    const d = Math.hypot(p.x - x, p.y - y);
+    if (d < pd) { pd = d; idx = i; }
+  }
+  return { blob: best, i: idx };
+}
+
+function release() {
+  if (!down) return;
+  down = false;
+  if (grabbed) {
+    grabbed.blob.grab = -1;
+    grabbed = null;
+    return;
+  }
+  if (moved < 8 && performance.now() - downAt < 400) {
+    addJelly(ptr.x, ptr.y, rand(26, 38));
+  }
+}
+
+cvs.addEventListener('contextmenu', (e) => e.preventDefault());
+
+cvs.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  cvs.setPointerCapture(e.pointerId);
+  ptr.x = e.clientX;
+  ptr.y = e.clientY;
+  down = true;
+  moved = 0;
+  downAt = performance.now();
+  anchor.x = ptr.x;
+  anchor.y = ptr.y;
+  const hit = pick(ptr.x, ptr.y);
+  if (hit) {
+    grabbed = hit;
+    hit.blob.grab = hit.i;
+  }
+});
+
+cvs.addEventListener('pointermove', (e) => {
+  ptr.x = e.clientX;
+  ptr.y = e.clientY;
+  if (down) moved = Math.max(moved, Math.hypot(ptr.x - anchor.x, ptr.y - anchor.y));
+}, { passive: true });
+
+cvs.addEventListener('pointerup', release);
+cvs.addEventListener('pointercancel', release);
+
+addEventListener('blur', () => {
+  if (grabbed) {
+    grabbed.blob.grab = -1;
+    grabbed = null;
+  }
+  down = false;
+});
+
+addEventListener('resize', resize);
+
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === 'g') {
+    gravityOn = !gravityOn;
+    updateGravityLabel();
+  } else if (k === 'r') {
+    resetScene();
+  } else if (k === '+' || k === '=') {
+    addJelly(rand(W * 0.3, W * 0.7), rand(H * 0.15, H * 0.45), rand(34, 54));
+  }
+});
+
+addBtn.addEventListener('click', () => {
+  addJelly(rand(W * 0.3, W * 0.7), rand(H * 0.15, H * 0.45), rand(34, 54));
+});
+
+gravBtn.addEventListener('click', () => {
+  gravityOn = !gravityOn;
+  updateGravityLabel();
+});
+
+resetBtn.addEventListener('click', resetScene);
+
+/* ---------- physics ---------- */
+
+function centroid(b) {
+  let x = 0, y = 0;
+  const n = b.pts.length;
+  for (const p of b.pts) { x += p.x; y += p.y; }
+  return { x: x / n, y: y / n };
+}
+
+function integrate(b, dt) {
+  const c = centroid(b);
+  const n = b.pts.length;
+
+  for (let i = 0; i < n; i++) {
+    const p = b.pts[i];
+    let ax = (c.x + p.ox - p.x) * K_SHAPE;
+    let ay = (c.y + p.oy - p.y) * K_SHAPE;
+    if (gravityOn) ay += GRAV;
+    if (b.grab === i) {
+      const vx = (p.x - p.px) / dt;
+      const vy = (p.y - p.py) / dt;
+      ax += (ptr.x - p.x) * K_GRAB - vx * C_GRAB;
+      ay += (ptr.y - p.y) * K_GRAB - vy * C_GRAB;
+    }
+    const m2 = ax * ax + ay * ay;
+    if (m2 > AMAX2) {
+      const s = AMAX / Math.sqrt(m2);
+      ax *= s;
+      ay *= s;
+    }
+    const nx = p.x + (p.x - p.px) * DAMP + ax * dt * dt;
+    const ny = p.y + (p.y - p.py) * DAMP + ay * dt * dt;
+    p.px = p.x;
+    p.py = p.y;
+    p.x = nx;
+    p.y = ny;
+  }
+
+  // hold the ring together so the outline stays smooth
+  for (let it = 0; it < 2; it++) {
+    for (let i = 0; i < n; i++) {
+      const a = b.pts[i];
+      const d = b.pts[(i + 1) % n];
+      const dx = d.x - a.x;
+      const dy = d.y - a.y;
+      const dist = Math.hypot(dx, dy) || 1e-6;
+      const corr = ((dist - b.rest[i]) / dist) * K_NEI;
+      a.x += dx * corr; a.y += dy * corr;
+      d.x -= dx * corr; d.y -= dy * corr;
+    }
+  }
+}
+
+function confine(b) {
+  const x0 = BOUND, x1 = W - BOUND;
+  const y0 = BOUND, y1 = H - FLOOR;
+  for (const p of b.pts) {
+    if (p.x < x0) { p.x = x0; p.px = p.x + (p.px - p.x) * 0.2; }
+    else if (p.x > x1) { p.x = x1; p.px = p.x + (p.px - p.x) * 0.2; }
+    if (p.y < y0) { p.y = y0; p.py = p.y + (p.py - p.y) * 0.2; }
+    else if (p.y > y1) { p.y = y1; p.py = p.y + (p.py - p.y) * 0.2; }
+  }
+}
+
+function repel(A, B) {
+  const c = centroid(B);
+  const rr = B.r * 0.92;
+  for (const p of A.pts) {
+    const dx = p.x - c.x;
+    const dy = p.y - c.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 > 1e-6 && d2 < rr * rr) {
+      const d = Math.sqrt(d2);
+      const push = (rr - d) * 0.35;
+      p.x += (dx / d) * push;
+      p.y += (dy / d) * push;
+    }
+  }
+}
+
+function step(dt) {
+  for (const b of blobs) integrate(b, dt);
+  for (const b of blobs) confine(b);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < blobs.length; i++) {
+      for (let j = i + 1; j < blobs.length; j++) {
+        repel(blobs[i], blobs[j]);
+        repel(blobs[j], blobs[i]);
+      }
+    }
+    for (const b of blobs) confine(b);
+  }
+}
+
+/* ---------- drawing ---------- */
+
+function tracePath(pts) {
+  const n = pts.length;
+  ctx.beginPath();
+  ctx.moveTo((pts[n - 1].x + pts[0].x) / 2, (pts[n - 1].y + pts[0].y) / 2);
+  for (let i = 0; i < n; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    ctx.quadraticCurveTo(a.x, a.y, (a.x + b.x) / 2, (a.y + b.y) / 2);
+  }
+  ctx.closePath();
+}
+
+function drawShadow(b) {
+  const c = centroid(b);
+  const y = Math.min(H - FLOOR + 6, c.y + b.r * 0.95);
+  ctx.save();
+  ctx.translate(c.x, y);
+  ctx.scale(1, 0.28);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, b.r * 0.95);
+  g.addColorStop(0, 'rgba(0,0,0,0.32)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, b.r * 0.95, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBlob(b) {
+  const c = centroid(b);
+  tracePath(b.pts);
+
+  ctx.save();
+  ctx.shadowColor = b.pal.c;
+  ctx.shadowBlur = 30;
+  ctx.fillStyle = b.pal.c;
+  ctx.fill();
+  ctx.restore();
+
+  const g = ctx.createRadialGradient(
+    c.x - b.r * 0.35, c.y - b.r * 0.4, b.r * 0.12,
+    c.x, c.y, b.r * 1.25
+  );
+  g.addColorStop(0, b.pal.l);
+  g.addColorStop(0.45, b.pal.c);
+  g.addColorStop(1, b.pal.d);
+  ctx.fillStyle = g;
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.32)';
+  ctx.beginPath();
+  ctx.ellipse(c.x - b.r * 0.32, c.y - b.r * 0.42, b.r * 0.19, b.r * 0.11, -0.5, 0, TAU);
+  ctx.fill();
+}
+
+function drawFloor() {
+  const y = H - FLOOR;
+  const g = ctx.createLinearGradient(0, y - 34, 0, y + 14);
+  g.addColorStop(0, 'rgba(120,175,255,0)');
+  g.addColorStop(1, 'rgba(120,175,255,0.055)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, y - 34, W, 48);
+  ctx.strokeStyle = 'rgba(160,200,255,0.10)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, y);
+  ctx.lineTo(W, y);
+  ctx.stroke();
+}
+
+function render() {
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.globalCompositeOperation = 'lighter';
+  for (const g of glows) {
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+
+  drawFloor();
+  for (const b of blobs) drawShadow(b);
+  for (const b of blobs) drawBlob(b);
+}
+
+/* ---------- housekeeping ---------- */
+
+function updateGravityLabel() {
+  gravBtn.textContent = 'Gravity: ' + (gravityOn ? 'on' : 'off');
+}
+
+function updateAddLabel() {
+  addBtn.disabled = blobs.length >= MAX;
+}
+
+function flash(text) {
+  hintEl.textContent = text;
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => { hintEl.textContent = HINT; }, 1600);
+}
+
+/* ---------- loop ---------- */
+
+let acc = 0;
+let last = performance.now();
+
+function frame(now) {
+  let dt = (now - last) / 1000;
+  last = now;
+  if (dt > 0.05) dt = 0.05;
+  acc += dt;
+  let steps = 0;
+  while (acc >= SUB_DT && steps < 5) {
+    step(SUB_DT);
+    acc -= SUB_DT;
+    steps++;
+  }
+  if (steps === 5) acc = 0;
+  render();
+  requestAnimationFrame(frame);
+}
+
+resize();
+resetScene();
+requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>

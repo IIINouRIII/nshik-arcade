@@ -1,0 +1,54 @@
+# NShik Arcade
+
+Six small browser toys, built with plain HTML, CSS, canvas and no libraries. No accounts, no ads, no build step.
+
+**[Live arcade →](https://nshik-arcade-d5tix2.freebuff.site/)**
+
+| Page | What it is |
+| --- | --- |
+| **Neuro** | Two neuroevolution experiments. Nothing is programmed. |
+| Comet | A comet dodger with a daily seeded run. |
+| Ring Out | A two-player duel for keyboard or touch. |
+| Box Fit | A daily 3×3×3 packing puzzle. |
+| Seed Press | A generative poster studio with PNG/SVG export. |
+| Jelly | Soft-body blobs you can grab and throw. |
+
+## Neuro
+
+![Neuro in duel mode](docs/neuro.png)
+
+A small lab with two experiments that share one engine:
+
+- **Reach** — 36 pilots learn to touch the light. They start with random weights. Each generation keeps the ones that got closest, crosses their weights, and mutates the children.
+- **Duel** — 18 prey and 18 hunters co-evolve. Prey score by staying free; hunters score by tagging them. The pressure never stops.
+
+Each brain is a tiny feed-forward net: **8 senses → 10 hidden units (tanh) → 2 outputs** (turn and thrust). That is 100 weights, evolved with elitism, tournament selection, uniform crossover and Gaussian mutation. No training data, no API, no libraries.
+
+The panel shows the selected champion's weights: cyan edges excite, violet edges inhibit. **Save brain** downloads the champion as JSON, including the architecture, the fitness and every weight.
+
+### Controls
+
+- `space` pause · `1` `2` `4` speed · `m` switch experiment · `r` reset · `e` save brain
+- Sliders: mutation strength. Buttons: pause, speed, reset, save.
+- Deep links: `#play` starts Reach, `#duel` starts Duel.
+
+## Run
+
+Open `index.html` in a browser. For a local server:
+
+```bash
+python -m http.server 8000
+```
+
+Then open <http://127.0.0.1:8000/>.
+
+There is no build step and no dependency. Each page is one self-contained `index.html`.
+
+## Layout
+
+```
+index.html            the arcade
+comet/                ring-out/     pack-box/
+poster/               jelly/        neuro/
+docs/neuro.png        screenshot used above
+```

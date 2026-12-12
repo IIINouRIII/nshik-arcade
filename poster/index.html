@@ -1,0 +1,1122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#03050b">
+<title>Seed Press — generative poster studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23070c17'/%3E%3Ccircle cx='32' cy='30' r='10' fill='%237fe6ff'/%3E%3Cpath d='M10 54h44' stroke='%23a58bff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --ink:#e9f1ff;
+    --dim:#8ca0c4;
+    --line:rgba(150,185,235,.14);
+    --cyan:#9fe8ff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:#03050b;color:var(--ink);
+    font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{display:flex;height:100dvh;min-height:0}
+
+  .panel{
+    width:330px;flex:none;display:flex;flex-direction:column;gap:22px;
+    padding:26px 24px;background:#060a13;border-right:1px solid var(--line);overflow:auto;
+  }
+  .brand h1{
+    margin:0;font-size:15px;font-weight:600;letter-spacing:.26em;text-transform:uppercase;
+    display:flex;align-items:center;gap:10px;
+  }
+  .brand h1::before{content:"";width:9px;height:9px;background:var(--cyan);border-radius:2px;box-shadow:0 0 14px rgba(140,230,255,.5)}
+  .brand p{margin:7px 0 0;font-size:10px;color:var(--dim);letter-spacing:.18em;text-transform:uppercase}
+
+  .field{display:flex;flex-direction:column;gap:10px}
+  .lbl{
+    display:flex;justify-content:space-between;align-items:baseline;
+    font-size:10px;letter-spacing:.2em;color:var(--dim);text-transform:uppercase;font-weight:600;
+  }
+  .lbl output{color:var(--ink);letter-spacing:.06em;font-variant-numeric:tabular-nums}
+  .row{display:flex;gap:8px}
+
+  input[type=text]{
+    flex:1;min-width:0;background:#0a101d;border:1px solid var(--line);border-radius:9px;
+    color:var(--ink);padding:10px 12px;font:inherit;font-size:13px;letter-spacing:.1em;
+    text-transform:uppercase;
+  }
+  input[type=text]::placeholder{color:#4b5c7a;text-transform:none;letter-spacing:.02em}
+  input[type=text]:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+
+  .icon-btn{
+    width:40px;height:40px;flex:none;border-radius:9px;border:1px solid var(--line);
+    background:#0a101d;color:var(--dim);cursor:pointer;display:grid;place-items:center;
+    transition:color .2s,border-color .2s;
+  }
+  .icon-btn:hover{color:var(--ink);border-color:rgba(150,185,235,.32)}
+  .icon-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+  .icon-btn.shuffle{
+    width:auto;padding:0 12px;display:inline-flex;align-items:center;gap:7px;
+    font:inherit;font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+  }
+
+  .toast{
+    position:fixed;left:50%;bottom:24px;transform:translate(-50%,10px);z-index:40;
+    padding:10px 16px;border-radius:999px;border:1px solid rgba(150,200,255,.25);
+    background:rgba(6,10,19,.94);color:var(--ink);font-size:10px;letter-spacing:.14em;
+    text-transform:uppercase;opacity:0;pointer-events:none;white-space:nowrap;
+    transition:opacity .25s,transform .25s;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  .back{
+    position:fixed;left:18px;bottom:14px;z-index:30;
+    font-size:10px;letter-spacing:.18em;text-transform:uppercase;
+    color:rgba(150,175,215,.42);text-decoration:none;transition:color .2s;
+  }
+  .back:hover{color:var(--ink)}
+  .back:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:4px}
+
+  .swatches{display:flex;gap:10px}
+  .swatch{
+    width:44px;height:44px;border-radius:12px;border:1px solid var(--line);
+    background:#0a101d;cursor:pointer;padding:3px;position:relative;
+  }
+  .swatch::after{
+    content:"";display:block;width:100%;height:100%;border-radius:9px;
+    background:linear-gradient(140deg,var(--a),var(--b));
+  }
+  .swatch[aria-checked=true]{border-color:rgba(233,241,255,.85);box-shadow:0 0 0 3px rgba(140,220,255,.13)}
+  .swatch:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  .seg{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:6px;
+    background:#0a101d;border:1px solid var(--line);padding:5px;border-radius:11px;
+  }
+  .seg button{
+    border:0;background:transparent;color:var(--dim);font:inherit;font-size:11px;
+    letter-spacing:.12em;text-transform:uppercase;padding:8px 4px;border-radius:7px;cursor:pointer;
+  }
+  .seg button[aria-checked=true]{background:#152136;color:var(--ink)}
+  .seg button:hover{color:var(--ink)}
+  .seg button:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,#1c2c4a,#3b5f8f)}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;
+    background:var(--cyan);box-shadow:0 0 12px rgba(140,230,255,.45);
+  }
+  input[type=range]:focus-visible{outline:2px solid var(--cyan);outline-offset:4px;border-radius:4px}
+
+  .actions{display:flex;gap:8px;margin-top:2px}
+  .btn{
+    flex:1;padding:11px 10px;border-radius:10px;border:1px solid var(--line);background:#0a101d;
+    color:var(--ink);font:inherit;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    font-weight:600;cursor:pointer;transition:background .2s,border-color .2s;
+  }
+  .btn.primary{background:rgba(120,225,255,.09);border-color:rgba(140,230,255,.34)}
+  .btn:hover{background:rgba(140,220,255,.14)}
+  .btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  .note{margin:auto 0 0;font-size:11px;line-height:1.7;color:#6f83a6}
+
+  .stage{
+    flex:1;min-width:0;display:grid;place-items:center;padding:34px;position:relative;
+    background:
+      radial-gradient(ellipse at 50% 38%,#070c17 0%,#03050b 72%),
+      radial-gradient(rgba(120,160,220,.05) 1px,transparent 1px);
+    background-size:auto,26px 26px;
+  }
+  #preview{
+    display:block;border:1px solid rgba(150,185,235,.15);background:#05070f;
+    box-shadow:0 30px 80px rgba(0,0,0,.55);
+  }
+
+  @media (max-width:900px){
+    .app{flex-direction:column;height:auto;min-height:100dvh}
+    body{padding-bottom:30px}
+    .stage{order:-1;flex:none;height:58dvh;padding:16px}
+    .panel{width:auto;border-right:0;border-top:1px solid var(--line);overflow:visible}
+    .note{margin-top:2px}
+    .back{position:static;display:block;margin:10px 18px 0;padding:6px 0}
+    .toast{bottom:16px;font-size:9px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .toast,.back,.icon-btn,.swatch{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <header class="brand">
+      <h1>Seed Press</h1>
+      <p>Generative poster studio</p>
+    </header>
+
+    <section class="field">
+      <label class="lbl" for="seed">Seed</label>
+      <div class="row">
+        <input id="seed" type="text" maxlength="24" spellcheck="false" autocomplete="off" placeholder="NOVA" aria-label="Poster seed">
+        <button id="dice" class="icon-btn shuffle" type="button" title="Shuffle seed (N)" aria-label="Shuffle seed">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3.5" y="3.5" width="17" height="17" rx="3.6"/>
+            <circle cx="8.6" cy="8.6" r="1.35" fill="currentColor" stroke="none"/>
+            <circle cx="12" cy="12" r="1.35" fill="currentColor" stroke="none"/>
+            <circle cx="15.4" cy="15.4" r="1.35" fill="currentColor" stroke="none"/>
+          </svg>
+          <span>Shuffle</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="field">
+      <span class="lbl" id="palLabel">Palette</span>
+      <div class="swatches" role="radiogroup" aria-labelledby="palLabel" id="palettes"></div>
+    </section>
+
+    <section class="field">
+      <span class="lbl" id="styleLabel">Style</span>
+      <div class="seg" role="radiogroup" aria-labelledby="styleLabel" id="styles"></div>
+    </section>
+
+    <section class="field">
+      <label class="lbl" for="density">Density <output id="densityOut" for="density">55</output></label>
+      <input id="density" type="range" min="0" max="100" step="1" value="55">
+    </section>
+
+    <section class="actions">
+      <button id="png" class="btn primary" type="button">PNG · 2×</button>
+      <button id="svg" class="btn" type="button">SVG</button>
+    </section>
+
+    <p class="note">Same seed, palette, style and density give the same poster. The export keeps the 3:4 format. Press N for a new seed.</p>
+  </aside>
+
+  <main class="stage" id="stage">
+    <canvas id="preview" role="img" aria-label="Poster preview"></canvas>
+  </main>
+</div>
+
+<a class="back" href="../index.html">← arcade</a>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+
+const W = 1200, H = 1600, TAU = Math.PI * 2;
+const FONT = 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+const SVG_FONT = "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const STORE = 'seedpress.v1';
+const LEGACY_STORE = 'cometpress.v1';
+
+const PALETTES = [
+  { id: 'ion',   name: 'Ion',   bg0: '#0a1326', bg1: '#04060e', a: '#7fe6ff', b: '#a58bff', c: '#eaf6ff' },
+  { id: 'ember', name: 'Ember', bg0: '#1b0d12', bg1: '#060406', a: '#ff9e6b', b: '#ff5277', c: '#ffeadb' },
+  { id: 'mint',  name: 'Mint',  bg0: '#081713', bg1: '#030806', a: '#6effc0', b: '#66a8ff', c: '#eafff7' },
+];
+const STYLES = [
+  { id: 'vortex', name: 'Vortex' },
+  { id: 'orbits', name: 'Orbits' },
+  { id: 'dust',   name: 'Dust' },
+];
+const DEFAULTS = { seed: 'NOVA-7', palette: 'ion', style: 'vortex', density: 55 };
+
+/* ---------- small helpers ---------- */
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const clamp01 = (v) => clamp(v, 0, 1);
+const lerp = (a, b, t) => a + (b - a) * t;
+const f = (n) => String(Math.round(n * 10) / 10);
+
+function hashStr(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function mulberry32(a) {
+  return function () {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makeNoise(seed) {
+  const r = mulberry32(seed ^ 0x9e3779b9);
+  const p = new Uint8Array(512);
+  const base = Array.from({ length: 256 }, (_, i) => i);
+  for (let i = 255; i > 0; i--) {
+    const j = (r() * (i + 1)) | 0;
+    const t = base[i]; base[i] = base[j]; base[j] = t;
+  }
+  for (let i = 0; i < 512; i++) p[i] = base[i & 255];
+  const grad = (h, x, y) => {
+    switch (h & 3) {
+      case 0: return x + y;
+      case 1: return -x + y;
+      case 2: return x - y;
+      default: return -x - y;
+    }
+  };
+  return (x, y) => {
+    const xi = Math.floor(x) & 255;
+    const yi = Math.floor(y) & 255;
+    const xf = x - Math.floor(x);
+    const yf = y - Math.floor(y);
+    const u = xf * xf * (3 - 2 * xf);
+    const v = yf * yf * (3 - 2 * yf);
+    const aa = p[p[xi] + yi], ab = p[p[xi] + yi + 1];
+    const ba = p[p[xi + 1] + yi], bb = p[p[xi + 1] + yi + 1];
+    const n00 = grad(aa, xf, yf), n10 = grad(ba, xf - 1, yf);
+    const n01 = grad(ab, xf, yf - 1), n11 = grad(bb, xf - 1, yf - 1);
+    const nx = n00 + (n10 - n00) * u;
+    const ny = n01 + (n11 - n01) * u;
+    return nx + (ny - nx) * v;
+  };
+}
+
+function gauss(rng) {
+  let u = 0, v = 0;
+  while (u === 0) u = rng();
+  while (v === 0) v = rng();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v);
+}
+
+const rgbCache = new Map();
+function hexToRgb(hex) {
+  let v = rgbCache.get(hex);
+  if (v) return v;
+  const h = hex.replace('#', '');
+  const full = h.length === 3 ? h[0] + h[0] + h[1] + h[1] + h[2] + h[2] : h;
+  v = [parseInt(full.slice(0, 2), 16), parseInt(full.slice(2, 4), 16), parseInt(full.slice(4, 6), 16)];
+  rgbCache.set(hex, v);
+  return v;
+}
+function rgba(hex, a) {
+  const c = hexToRgb(hex);
+  return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+}
+function normalizeSeed(s) {
+  const t = String(s == null ? '' : s).trim().toUpperCase().replace(/\s+/g, ' ').slice(0, 24);
+  return t || 'NOVA';
+}
+
+/* ---------- scene ---------- */
+
+function addBase(prims, pal, rng) {
+  prims.push({
+    t: 'rect', x: 0, y: 0, w: W, h: H,
+    grad: { x1: 0, y1: 0, x2: 0, y2: H, stops: [
+      { o: 0, c: pal.bg0 }, { o: 0.62, c: pal.bg1 }, { o: 1, c: pal.bg1 },
+    ] },
+  });
+  // one broad glow behind the composition, then two coloured corner lights
+  prims.push({
+    t: 'radial', cx: W * 0.5, cy: H * 0.4, r: W * 0.98,
+    stops: [{ o: 0, c: pal.a, a: 0.16 }, { o: 0.42, c: pal.a, a: 0.06 }, { o: 1, c: pal.a, a: 0 }],
+  });
+  prims.push({
+    t: 'radial', cx: W * (0.84 + rng() * 0.1), cy: H * (0.1 + rng() * 0.08), r: W * 0.52,
+    stops: [{ o: 0, c: pal.b, a: 0.15 }, { o: 0.55, c: pal.b, a: 0.05 }, { o: 1, c: pal.b, a: 0 }],
+  });
+  prims.push({
+    t: 'radial', cx: W * (0.06 + rng() * 0.08), cy: H * (0.88 + rng() * 0.05), r: W * 0.5,
+    stops: [{ o: 0, c: pal.a, a: 0.1 }, { o: 1, c: pal.a, a: 0 }],
+  });
+
+  // fine field stars give the empty corners structure
+  const n = 260;
+  for (let i = 0; i < n; i++) {
+    prims.push({
+      t: 'dot', x: rng() * W, y: rng() * H * 1.02,
+      r: 0.3 + Math.pow(rng(), 2) * 1.1,
+      color: rng() < 0.22 ? pal.a : pal.c,
+      alpha: 0.03 + rng() * rng() * 0.22,
+    });
+  }
+}
+
+function addCore(prims, pal, cx, cy, r) {
+  prims.push({
+    t: 'radial', cx, cy, r: r * 7,
+    stops: [{ o: 0, c: pal.a, a: 0.3 }, { o: 0.34, c: pal.a, a: 0.1 }, { o: 1, c: pal.a, a: 0 }],
+  });
+  prims.push({
+    t: 'radial', cx, cy, r: r * 2.5,
+    stops: [{ o: 0, c: pal.c, a: 0.45 }, { o: 0.32, c: pal.a, a: 0.2 }, { o: 1, c: pal.a, a: 0 }],
+  });
+  prims.push({
+    t: 'radial', cx, cy, r: r,
+    stops: [{ o: 0, c: '#ffffff', a: 1 }, { o: 0.34, c: pal.c, a: 0.92 }, { o: 0.72, c: pal.a, a: 0.5 }, { o: 1, c: pal.a, a: 0 }],
+  });
+  prims.push({ t: 'dot', x: cx, y: cy, r: Math.max(1.6, r * 0.18), color: '#ffffff', alpha: 0.98 });
+}
+
+function arcPts(cx, cy, rx, ry, rot, a0, span, n) {
+  const cr = Math.cos(rot), sr = Math.sin(rot);
+  const pts = [];
+  const count = Math.max(8, n || 90);
+  for (let i = 0; i <= count; i++) {
+    const a = a0 + (i / count) * span;
+    const ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
+    pts.push([cx + ex * cr - ey * sr, cy + ex * sr + ey * cr]);
+  }
+  return pts;
+}
+
+function buildVortex(prims, pal, d, rng, seedInt) {
+  const cx = W * 0.47, cy = H * 0.385;
+  const noise = makeNoise(seedInt);
+  const count = Math.round(54 + d * 116);
+  const heroes = Math.max(8, Math.round(count * 0.18));
+
+  // long accretion arcs: the first clear structure around the core
+  const arcs = 6;
+  for (let i = 0; i < arcs; i++) {
+    const rx = 150 + i * 62 + rng() * 26;
+    const ry = rx * (0.5 + rng() * 0.16);
+    const rot = -0.34 + i * 0.06 + (rng() - 0.5) * 0.08;
+    const a0 = rng() * TAU;
+    const span = 1.9 + rng() * 2.6;
+    prims.push({
+      t: 'line', pts: arcPts(cx, cy, rx, ry, rot, a0, span, 110),
+      width: 1 + rng() * 1.4,
+      color: i % 2 ? pal.b : pal.a,
+      alpha: 0.24 + rng() * 0.3,
+    });
+    const tip = arcPts(cx, cy, rx, ry, rot, a0 + span, 0.001, 1)[0];
+    prims.push({ t: 'dot', x: tip[0], y: tip[1], r: 1.6 + rng() * 1.4, color: pal.c, alpha: 0.5 + rng() * 0.3 });
+  }
+
+  // curling flow lines pulled into the centre
+  for (let i = 0; i < count; i++) {
+    const hero = i < heroes;
+    const ang0 = rng() * TAU;
+    const r0 = hero ? 70 + rng() * 340 : 120 + Math.pow(rng(), 0.8) * 820;
+    let x = cx + Math.cos(ang0) * r0;
+    let y = cy + Math.sin(ang0) * r0 * 0.92;
+    const pts = [[x, y]];
+    const steps = Math.round((hero ? 90 : 60) + rng() * 90);
+    for (let s = 0; s < steps; s++) {
+      const dx = x - cx, dy = y - cy;
+      if (Math.hypot(dx, dy) < 48) break;
+      const n = noise(x * 0.0016, y * 0.0016);
+      const toC = Math.atan2(cy - y, cx - x);
+      const a = toC + 1.62 + n * 1.4;
+      x += Math.cos(a) * 5.8;
+      y += Math.sin(a) * 5.8;
+      if (x < -40 || x > W + 40 || y < -40 || y > H * 0.72) break;
+      pts.push([x, y]);
+    }
+    if (pts.length < 4) continue;
+    prims.push({
+      t: 'line', pts,
+      width: hero ? 1.2 + rng() * 1.6 : 0.5 + rng() * 0.9,
+      color: hero ? (rng() < 0.7 ? pal.a : pal.c) : (rng() < 0.16 ? pal.a : pal.c),
+      alpha: hero ? 0.28 + rng() * 0.34 : 0.05 + rng() * 0.14,
+    });
+  }
+
+  // thin halo ring and core
+  prims.push({
+    t: 'line', pts: arcPts(cx, cy, 300, 300, 0, -2.4, 3.9, 120),
+    width: 1, color: pal.c, alpha: 0.18,
+  });
+  addCore(prims, pal, cx, cy, 30);
+
+  const sparks = Math.round(24 + d * 46);
+  for (let i = 0; i < sparks; i++) {
+    const a = rng() * TAU;
+    const r = 50 + Math.pow(rng(), 0.7) * 520;
+    prims.push({
+      t: 'dot',
+      x: cx + Math.cos(a) * r,
+      y: cy + Math.sin(a) * r * 0.9,
+      r: 0.5 + rng() * 1.3,
+      color: rng() < 0.35 ? pal.a : pal.c,
+      alpha: 0.18 + rng() * 0.42,
+    });
+  }
+}
+
+function buildOrbits(prims, pal, d, rng) {
+  const cx = W * 0.47, cy = H * 0.365;
+
+  // planet with a lit limb, top right
+  const mx = W * 0.76, my = H * 0.185, mr = 168 + rng() * 30;
+  prims.push({
+    t: 'radial', cx: mx, cy: my, r: mr * 1.6,
+    stops: [{ o: 0, c: pal.a, a: 0.18 }, { o: 0.55, c: pal.a, a: 0.06 }, { o: 1, c: pal.a, a: 0 }],
+  });
+  prims.push({ t: 'dot', x: mx, y: my, r: mr, color: pal.bg1, alpha: 1 });
+  prims.push({
+    t: 'radial', cx: mx - mr * 0.35, cy: my - mr * 0.4, r: mr * 0.95,
+    stops: [{ o: 0, c: pal.a, a: 0.28 }, { o: 0.55, c: pal.a, a: 0.08 }, { o: 1, c: pal.a, a: 0 }],
+  });
+  prims.push({
+    t: 'line', pts: arcPts(mx, my, mr * 0.98, mr * 0.98, 0, Math.PI * 1.02, Math.PI * 0.7, 70),
+    width: 2.4, color: pal.c, alpha: 0.62,
+  });
+  prims.push({
+    t: 'line', pts: arcPts(mx, my, mr, mr, 0, -Math.PI * 0.18, Math.PI * 0.5, 40),
+    width: 1, color: pal.a, alpha: 0.25,
+  });
+  prims.push({
+    t: 'line', pts: arcPts(mx, my, mr * 0.72, mr * 0.72, 0.5, Math.PI * 1.1, Math.PI * 0.6, 50),
+    width: 1, color: pal.a, alpha: 0.18,
+  });
+
+  // small moon
+  const mooX = W * 0.24, mooY = H * 0.3, mooR = 24 + rng() * 10;
+  prims.push({ t: 'radial', cx: mooX, cy: mooY, r: mooR * 2.4, stops: [{ o: 0, c: pal.b, a: 0.2 }, { o: 1, c: pal.b, a: 0 }] });
+  prims.push({ t: 'dot', x: mooX, y: mooY, r: mooR, color: pal.bg1, alpha: 1 });
+  prims.push({
+    t: 'line', pts: arcPts(mooX, mooY, mooR * 0.98, mooR * 0.98, 0, Math.PI * 1.1, Math.PI * 0.55, 40),
+    width: 1.4, color: pal.b, alpha: 0.55,
+  });
+  prims.push({ t: 'dot', x: mooX + mooR * 0.45, y: mooY - mooR * 0.4, r: 1.4, color: pal.b, alpha: 0.8 });
+
+  // concentric orbit rings
+  const n = Math.round(10 + d * 9);
+  for (let i = 0; i < n; i++) {
+    const rx = 110 + ((i + 1) / n) * 470 + (rng() * 18 - 9);
+    const ry = rx * (0.3 + rng() * 0.12);
+    const rot = -0.42 + (rng() - 0.5) * 0.06;
+    const hero = rng() < 0.22;
+    prims.push({
+      t: 'line', pts: arcPts(cx, cy, rx, ry, rot, 0, TAU, 150),
+      width: hero ? 1.5 : 0.7,
+      color: hero ? pal.a : pal.c,
+      alpha: hero ? 0.4 + rng() * 0.22 : 0.1 + rng() * 0.1,
+    });
+
+    if (hero) {
+      const a0 = rng() * TAU;
+      const span = 1 + rng() * 1.8;
+      const arc = arcPts(cx, cy, rx, ry, rot, a0, span, 90);
+      prims.push({ t: 'line', pts: arc, width: 2.6, color: rng() < 0.5 ? pal.b : pal.c, alpha: 0.85 });
+      const end = arc[arc.length - 1];
+      prims.push({ t: 'radial', cx: end[0], cy: end[1], r: 30, stops: [{ o: 0, c: pal.c, a: 0.7 }, { o: 1, c: pal.c, a: 0 }] });
+      prims.push({ t: 'dot', x: end[0], y: end[1], r: 3.2, color: '#ffffff', alpha: 0.95 });
+    }
+  }
+
+  // technical hairline with ticks, right edge
+  const ax = W * 0.9;
+  prims.push({ t: 'line', pts: [[ax, H * 0.08], [ax, H * 0.58]], width: 1, color: pal.c, alpha: 0.14 });
+  for (let i = 0; i < 7; i++) {
+    const y = H * (0.09 + i * 0.075);
+    const len = i % 2 === 0 ? 12 : 7;
+    prims.push({ t: 'line', pts: [[ax - len, y], [ax, y]], width: 1, color: pal.c, alpha: 0.2 });
+  }
+
+  // sun and flare
+  addCore(prims, pal, cx, cy, 22);
+  prims.push({ t: 'rect', x: cx - 420, y: cy - 1, w: 840, h: 2, color: pal.a, alpha: 0.1 });
+  prims.push({ t: 'rect', x: cx - 230, y: cy - 0.5, w: 460, h: 1, color: pal.c, alpha: 0.24 });
+
+  const dn = Math.round(60 + d * 160);
+  for (let i = 0; i < dn; i++) {
+    const a = rng() * TAU;
+    const r = Math.pow(rng(), 0.8) * 560;
+    prims.push({
+      t: 'dot',
+      x: cx + Math.cos(a) * r * 1.15,
+      y: cy + Math.sin(a) * r * 0.72,
+      r: 0.4 + rng() * 1.1,
+      color: rng() < 0.2 ? pal.a : pal.c,
+      alpha: 0.06 + rng() * 0.24,
+    });
+  }
+}
+
+function buildDust(prims, pal, d, rng) {
+  const cx = W * 0.47, cy = H * 0.365;
+  const total = Math.round(2000 + d * 5000);
+
+  const p0 = [120, 1200], p1 = [540, 560], p2 = [1090, 330];
+  const bez = (t) => [
+    (1 - t) * (1 - t) * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
+    (1 - t) * (1 - t) * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1],
+  ];
+  const bezD = (t) => [
+    2 * (1 - t) * (p1[0] - p0[0]) + 2 * t * (p2[0] - p1[0]),
+    2 * (1 - t) * (p1[1] - p0[1]) + 2 * t * (p2[1] - p1[1]),
+  ];
+
+  function cloud(n, spec) {
+    for (let i = 0; i < n; i++) {
+      const x = spec.x + gauss(rng) * spec.sx;
+      const y = spec.y + gauss(rng) * spec.sy;
+      const k = Math.exp(-(((x - spec.x) * (x - spec.x)) / (2 * spec.sx * spec.sx) + ((y - spec.y) * (y - spec.y)) / (2 * spec.sy * spec.sy)));
+      prims.push({
+        t: 'dot', x, y,
+        r: spec.smin + Math.pow(rng(), 2) * spec.srange,
+        color: rng() < spec.accentMix ? spec.accent : spec.base,
+        alpha: spec.amin + (spec.amax - spec.amin) * k * (0.4 + rng() * 0.6),
+      });
+    }
+  }
+
+  cloud(Math.round(total * 0.42), {
+    x: cx, y: cy, sx: 160, sy: 200,
+    smin: 0.5, srange: 1.3, amin: 0.06, amax: 0.55,
+    base: pal.c, accent: pal.a, accentMix: 0.35,
+  });
+  cloud(Math.round(total * 0.24), {
+    x: cx + 40, y: cy + 20, sx: 340, sy: 310,
+    smin: 0.4, srange: 1.0, amin: 0.03, amax: 0.18,
+    base: pal.a, accent: pal.b, accentMix: 0.2,
+  });
+  cloud(Math.round(total * 0.09), {
+    x: W * 0.5, y: H * 0.38, sx: 450, sy: 390,
+    smin: 0.4, srange: 0.9, amin: 0.02, amax: 0.1,
+    base: pal.b, accent: pal.a, accentMix: 0.3,
+  });
+
+  const bandN = Math.round(total * 0.25);
+  for (let i = 0; i < bandN; i++) {
+    const t = rng();
+    const [bx, by] = bez(t);
+    const [dx, dy] = bezD(t);
+    const len = Math.hypot(dx, dy) || 1;
+    const off = gauss(rng) * 26;
+    prims.push({
+      t: 'dot',
+      x: bx + (-dy / len) * off,
+      y: by + (dx / len) * off,
+      r: 0.4 + Math.pow(rng(), 2) * 1.1,
+      color: rng() < 0.62 ? pal.b : pal.a,
+      alpha: 0.05 + rng() * 0.28,
+    });
+  }
+
+  // soft ribbons make Dust different from Vortex at a glance
+  for (let i = 0; i < 7; i++) {
+    const off = (i - 3) * 34 + (rng() - 0.5) * 26;
+    const pts = [];
+    for (let k = 0; k <= 90; k++) {
+      const t = k / 90;
+      const [bx, by] = bez(t);
+      const [dx, dy] = bezD(t);
+      const len = Math.hypot(dx, dy) || 1;
+      const wob = Math.sin(t * 9 + i * 1.7) * 26;
+      pts.push([bx + (-dy / len) * (off + wob), by + (dx / len) * (off + wob) * 0.6]);
+    }
+    prims.push({ t: 'line', pts, width: 26 + rng() * 40, color: i % 3 ? pal.a : pal.b, alpha: 0.035 + rng() * 0.035 });
+  }
+
+  prims.push({ t: 'radial', cx, cy, r: 380, stops: [{ o: 0, c: pal.a, a: 0.22 }, { o: 0.5, c: pal.a, a: 0.06 }, { o: 1, c: pal.a, a: 0 }] });
+  addCore(prims, pal, cx + 30, cy - 20, 26);
+
+  for (let i = 0; i < 11; i++) {
+    const t = rng();
+    const [bx, by] = bez(t);
+    prims.push({ t: 'radial', cx: bx, cy: by, r: 34, stops: [{ o: 0, c: pal.a, a: 0.5 }, { o: 1, c: pal.a, a: 0 }] });
+    const len = 7 + rng() * 13;
+    prims.push({ t: 'line', pts: [[bx - len, by], [bx + len, by]], width: 0.9, color: pal.c, alpha: 0.5 });
+    prims.push({ t: 'line', pts: [[bx, by - len], [bx, by + len]], width: 0.9, color: pal.c, alpha: 0.5 });
+    prims.push({ t: 'dot', x: bx, y: by, r: 1.8, color: '#ffffff', alpha: 0.9 });
+  }
+
+  for (let i = 0; i < 24; i++) {
+    const t = rng();
+    const [bx, by] = bez(t);
+    prims.push({ t: 'dot', x: bx + gauss(rng) * 90, y: by + gauss(rng) * 80, r: 0.6 + rng() * 1.4, color: rng() < 0.5 ? pal.c : pal.a, alpha: 0.2 + rng() * 0.5 });
+  }
+}
+
+function addFrameAndType(prims, pal, meta) {
+  // vignette, then the dark shelf the type sits on
+  prims.push({
+    t: 'radial', cx: W * 0.5, cy: H * 0.42, r: W * 0.82,
+    stops: [{ o: 0, c: '#000000', a: 0 }, { o: 0.55, c: '#000000', a: 0 }, { o: 1, c: '#000000', a: 0.55 }],
+  });
+  prims.push({
+    t: 'rect', x: 0, y: H * 0.56, w: W, h: H * 0.44,
+    grad: { x1: 0, y1: H * 0.56, x2: 0, y2: H, stops: [{ o: 0, c: pal.bg1, a: 0 }, { o: 1, c: pal.bg1, a: 0.98 }] },
+  });
+
+  prims.push({ t: 'grain', alpha: 0.13 });
+
+  // hairline frame with corner ticks
+  prims.push({ t: 'line', pts: [[52, 52], [1148, 52]], width: 1, color: pal.c, alpha: 0.09 });
+  prims.push({ t: 'line', pts: [[52, 1548], [1148, 1548]], width: 1, color: pal.c, alpha: 0.09 });
+  prims.push({ t: 'line', pts: [[52, 52], [52, 1548]], width: 1, color: pal.c, alpha: 0.09 });
+  prims.push({ t: 'line', pts: [[1148, 52], [1148, 1548]], width: 1, color: pal.c, alpha: 0.09 });
+  for (const [tx, ty, sx, sy] of [[52, 52, 1, 1], [1148, 52, -1, 1], [52, 1548, 1, -1], [1148, 1548, -1, -1]]) {
+    prims.push({ t: 'line', pts: [[tx, ty], [tx + 20 * sx, ty]], width: 1.4, color: pal.c, alpha: 0.34 });
+    prims.push({ t: 'line', pts: [[tx, ty], [tx, ty + 20 * sy]], width: 1.4, color: pal.c, alpha: 0.34 });
+  }
+
+  // running heads
+  prims.push({ t: 'text', x: 96, y: 94, text: 'GENERATIVE STUDY', size: 10, weight: 600, spacing: 3.6, color: pal.c, alpha: 0.4 });
+  prims.push({ t: 'text', x: 1104, y: 94, text: 'No. ' + meta.index, size: 10, weight: 600, spacing: 3.6, color: pal.c, alpha: 0.4, anchor: 'end' });
+
+  // typographic block: style over a big seed title
+  prims.push({ t: 'rect', x: 96, y: 1058, w: 64, h: 3, color: pal.a, alpha: 0.95 });
+  prims.push({ t: 'text', x: 96, y: 1102, text: meta.style.toUpperCase() + ' / ' + meta.palette.toUpperCase(), size: 11, weight: 600, spacing: 3.4, color: pal.a, alpha: 0.8 });
+
+  let titleSize = 96;
+  const chars = meta.seed.length;
+  while (titleSize > 38 && chars * titleSize * 0.63 + (chars - 1) * 5 > 990) titleSize -= 4;
+  prims.push({ t: 'text', x: 96, y: 1204, text: meta.seed, size: titleSize, weight: 700, spacing: 5, color: pal.c, alpha: 0.96 });
+
+  prims.push({ t: 'text', x: 96, y: 1252, text: 'Light, motion and chance — fixed by one seed.', size: 17, weight: 400, spacing: 0.2, color: pal.c, alpha: 0.52 });
+  prims.push({ t: 'text', x: 96, y: 1281, text: ('Style ' + meta.style + ' · density ' + meta.density + ' · No. ' + meta.index).toUpperCase(), size: 10, weight: 500, spacing: 2.4, color: pal.c, alpha: 0.34 });
+
+  // footer: every value comes from the live state
+  prims.push({ t: 'line', pts: [[96, 1446], [1104, 1446]], width: 1, color: pal.c, alpha: 0.14 });
+  prims.push({ t: 'rect', x: 96, y: 1484, w: 4, h: 58, color: pal.a, alpha: 0.9 });
+  prims.push({ t: 'text', x: 120, y: 1514, text: 'SEED PRESS', size: 20, weight: 600, spacing: 5, color: pal.c, alpha: 0.92 });
+  prims.push({ t: 'text', x: 120, y: 1540, text: (meta.style + ' · ' + meta.palette + ' · D' + meta.density).toUpperCase(), size: 10, weight: 500, spacing: 2.4, color: pal.c, alpha: 0.5 });
+  prims.push({ t: 'text', x: 1104, y: 1514, text: 'SEED ' + meta.seed, size: 10, weight: 500, spacing: 2.4, color: pal.c, alpha: 0.6, anchor: 'end' });
+  prims.push({ t: 'text', x: 1104, y: 1540, text: '3:4 · 1200 × 1600', size: 10, weight: 500, spacing: 2.4, color: pal.c, alpha: 0.34, anchor: 'end' });
+}
+
+function buildScene() {
+  const pal = PALETTES.find((x) => x.id === state.palette) || PALETTES[0];
+  const sty = STYLES.find((x) => x.id === state.style) || STYLES[0];
+  const seed = normalizeSeed(state.seed);
+  const seedInt = hashStr(seed);
+  const rng = mulberry32(seedInt);
+  const d = clamp(state.density / 100, 0, 1);
+
+  const meta = {
+    seed,
+    style: sty.name,
+    palette: pal.name,
+    density: state.density,
+    index: String((seedInt % 997) + 1).padStart(3, '0'),
+  };
+
+  const prims = [];
+  addBase(prims, pal, rng);
+  if (sty.id === 'orbits') buildOrbits(prims, pal, d, rng);
+  else if (sty.id === 'dust') buildDust(prims, pal, d, rng);
+  else buildVortex(prims, pal, d, rng, seedInt);
+  addFrameAndType(prims, pal, meta);
+
+  return { prims, meta };
+}
+
+/* ---------- canvas renderer ---------- */
+
+const grainCache = new Map();
+function grainPattern(ctx, seed) {
+  let tile = grainCache.get(seed);
+  if (!tile) {
+    tile = document.createElement('canvas');
+    tile.width = 180;
+    tile.height = 180;
+    const g = tile.getContext('2d');
+    const img = g.createImageData(180, 180);
+    const r = mulberry32(hashStr('grain-' + seed));
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = 96 + ((r() * 160) | 0);
+      img.data[i] = v;
+      img.data[i + 1] = v;
+      img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    grainCache.set(seed, tile);
+  }
+  return ctx.createPattern(tile, 'repeat');
+}
+
+function paint(ctx, sc) {
+  for (const p of sc.prims) {
+    if (p.t === 'rect') {
+      if (p.grad) {
+        const g = ctx.createLinearGradient(p.grad.x1, p.grad.y1, p.grad.x2, p.grad.y2);
+        for (const s of p.grad.stops) g.addColorStop(clamp01(s.o), rgba(s.c, s.a == null ? 1 : s.a));
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = rgba(p.color, p.alpha == null ? 1 : p.alpha);
+      }
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+    } else if (p.t === 'radial') {
+      const g = ctx.createRadialGradient(p.cx, p.cy, 0, p.cx, p.cy, Math.max(0.001, p.r));
+      for (const s of p.stops) g.addColorStop(clamp01(s.o), rgba(s.c, s.a == null ? 1 : s.a));
+      ctx.fillStyle = g;
+      ctx.fillRect(p.cx - p.r, p.cy - p.r, p.r * 2, p.r * 2);
+    } else if (p.t === 'line') {
+      if (!p.pts || p.pts.length < 2) continue;
+      ctx.strokeStyle = rgba(p.color, p.alpha == null ? 1 : p.alpha);
+      ctx.lineWidth = Math.max(0.1, p.width);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p.pts[0][0], p.pts[0][1]);
+      for (let i = 1; i < p.pts.length; i++) ctx.lineTo(p.pts[i][0], p.pts[i][1]);
+      ctx.stroke();
+    } else if (p.t === 'dot') {
+      ctx.fillStyle = rgba(p.color, p.alpha == null ? 1 : p.alpha);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(0.1, p.r), 0, TAU);
+      ctx.fill();
+    } else if (p.t === 'grain') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.globalAlpha = p.alpha == null ? 0.12 : p.alpha;
+      ctx.fillStyle = grainPattern(ctx, sc.meta.seed);
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    } else if (p.t === 'text') {
+      ctx.save();
+      ctx.font = (p.weight || 400) + ' ' + p.size + 'px ' + FONT;
+      ctx.textAlign = p.anchor || 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = rgba(p.color, p.alpha == null ? 1 : p.alpha);
+      if ('letterSpacing' in ctx) ctx.letterSpacing = (p.spacing || 0) + 'px';
+      ctx.fillText(p.text, p.x, p.y);
+      ctx.restore();
+    }
+  }
+}
+
+/* ---------- SVG renderer ---------- */
+
+function escXml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function toSvg(sc) {
+  const defs = [];
+  const body = [];
+  let gid = 0;
+  let grainDef = false;
+
+  const stopsXml = (stops) => stops.map((s) =>
+    '<stop offset="' + f(clamp01(s.o)) + '" stop-color="' + s.c + '" stop-opacity="' + (s.a == null ? 1 : s.a) + '"/>'
+  ).join('');
+
+  for (const p of sc.prims) {
+    if (p.t === 'rect') {
+      let fill;
+      let opacity = '';
+      if (p.grad) {
+        const id = 'g' + (gid++);
+        defs.push(
+          '<linearGradient id="' + id + '" gradientUnits="userSpaceOnUse" x1="' + f(p.grad.x1) + '" y1="' + f(p.grad.y1) +
+          '" x2="' + f(p.grad.x2) + '" y2="' + f(p.grad.y2) + '">' + stopsXml(p.grad.stops) + '</linearGradient>'
+        );
+        fill = 'url(#' + id + ')';
+      } else {
+        fill = p.color;
+        opacity = ' fill-opacity="' + (p.alpha == null ? 1 : p.alpha) + '"';
+      }
+      body.push('<rect x="' + f(p.x) + '" y="' + f(p.y) + '" width="' + f(p.w) + '" height="' + f(p.h) + '" fill="' + fill + '"' + opacity + '/>');
+    } else if (p.t === 'radial') {
+      const id = 'g' + (gid++);
+      defs.push(
+        '<radialGradient id="' + id + '" gradientUnits="userSpaceOnUse" cx="' + f(p.cx) + '" cy="' + f(p.cy) + '" r="' + f(p.r) + '">' +
+        stopsXml(p.stops) + '</radialGradient>'
+      );
+      body.push(
+        '<rect x="' + f(p.cx - p.r) + '" y="' + f(p.cy - p.r) + '" width="' + f(p.r * 2) + '" height="' + f(p.r * 2) +
+        '" fill="url(#' + id + ')"/>'
+      );
+    } else if (p.t === 'line') {
+      if (!p.pts || p.pts.length < 2) continue;
+      let d = '';
+      for (let i = 0; i < p.pts.length; i++) {
+        d += (i ? ' L' : 'M') + f(p.pts[i][0]) + ' ' + f(p.pts[i][1]);
+      }
+      body.push(
+        '<path d="' + d + '" fill="none" stroke="' + p.color + '" stroke-opacity="' + (p.alpha == null ? 1 : p.alpha) +
+        '" stroke-width="' + f(Math.max(0.1, p.width)) + '" stroke-linecap="round" stroke-linejoin="round"/>'
+      );
+    } else if (p.t === 'dot') {
+      body.push(
+        '<circle cx="' + f(p.x) + '" cy="' + f(p.y) + '" r="' + f(Math.max(0.1, p.r)) + '" fill="' + p.color +
+        '" fill-opacity="' + (p.alpha == null ? 1 : p.alpha) + '"/>'
+      );
+    } else if (p.t === 'grain') {
+      if (!grainDef) {
+        defs.push(
+          '<filter id="sp-grain" x="0" y="0" width="100%" height="100%">' +
+          '<feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="2" seed="' + (hashStr(sc.meta.seed) % 997) + '" stitchTiles="stitch"/>' +
+          '<feColorMatrix type="saturate" values="0"/>' +
+          '</filter>'
+        );
+        grainDef = true;
+      }
+      body.push('<rect width="' + W + '" height="' + H + '" filter="url(#sp-grain)" opacity="' + (p.alpha == null ? 0.12 : p.alpha) + '" style="mix-blend-mode:overlay"/>');
+    } else if (p.t === 'text') {
+      const anchor = p.anchor && p.anchor !== 'left' ? ' text-anchor="' + p.anchor + '"' : '';
+      const spacing = p.spacing ? ' letter-spacing="' + p.spacing + '"' : '';
+      body.push(
+        '<text x="' + f(p.x) + '" y="' + f(p.y) + '" fill="' + p.color + '" fill-opacity="' + (p.alpha == null ? 1 : p.alpha) +
+        '" font-family="' + SVG_FONT + '" font-size="' + f(p.size) + '" font-weight="' + (p.weight || 400) + '"' + spacing + anchor + '>' +
+        escXml(p.text) + '</text>'
+      );
+    }
+  }
+
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' +
+    '<title>Seed Press poster — seed ' + escXml(sc.meta.seed) + '</title>' +
+    '<desc>Generated poster. Style ' + escXml(sc.meta.style) + ', palette ' + escXml(sc.meta.palette) + '.</desc>' +
+    '<defs>' + defs.join('') + '</defs>' + body.join('') + '</svg>';
+}
+
+/* ---------- state ---------- */
+
+let state = Object.assign({}, DEFAULTS);
+try {
+  const raw = localStorage.getItem(STORE) || localStorage.getItem(LEGACY_STORE);
+  if (raw) {
+    const s = JSON.parse(raw) || {};
+    if (typeof s.seed === 'string') state.seed = s.seed;
+    if (PALETTES.some((p) => p.id === s.palette)) state.palette = s.palette;
+    if (STYLES.some((p) => p.id === s.style)) state.style = s.style;
+    const n = Number(s.density);
+    if (Number.isFinite(n)) state.density = clamp(n, 0, 100);
+  }
+} catch (e) { /* storage is optional */ }
+
+function saveState() {
+  try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* ignore */ }
+}
+
+/* ---------- page ---------- */
+
+const preview = document.getElementById('preview');
+const pctx = preview.getContext('2d');
+const stage = document.getElementById('stage');
+const seedInput = document.getElementById('seed');
+const diceBtn = document.getElementById('dice');
+const palWrap = document.getElementById('palettes');
+const styleWrap = document.getElementById('styles');
+const densityInput = document.getElementById('density');
+const densityOut = document.getElementById('densityOut');
+const pngBtn = document.getElementById('png');
+const svgBtn = document.getElementById('svg');
+const toastEl = document.getElementById('toast');
+
+let scene = null;
+let scale = 0.4;
+let rafPending = 0;
+const palBtns = [];
+const styleBtns = [];
+
+function buildControls() {
+  PALETTES.forEach((p) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'swatch';
+    b.setAttribute('role', 'radio');
+    b.style.setProperty('--a', p.a);
+    b.style.setProperty('--b', p.b);
+    b.title = p.name;
+    b.setAttribute('aria-label', p.name + ' palette');
+    b.innerHTML = '<span class="vh">' + p.name + '</span>';
+    b.addEventListener('click', () => {
+      state.palette = p.id;
+      syncControls();
+      rebuild();
+    });
+    palWrap.appendChild(b);
+    palBtns.push(b);
+  });
+
+  STYLES.forEach((s) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.textContent = s.name;
+    b.addEventListener('click', () => {
+      state.style = s.id;
+      syncControls();
+      rebuild();
+    });
+    styleWrap.appendChild(b);
+    styleBtns.push(b);
+  });
+}
+
+function syncControls() {
+  palBtns.forEach((b, i) => b.setAttribute('aria-checked', String(PALETTES[i].id === state.palette)));
+  styleBtns.forEach((b, i) => b.setAttribute('aria-checked', String(STYLES[i].id === state.style)));
+  densityInput.value = String(state.density);
+  densityOut.textContent = String(state.density);
+}
+
+function layout() {
+  if (!scene) return;
+  const availW = Math.max(160, stage.clientWidth - 64);
+  const availH = Math.max(160, stage.clientHeight - 64);
+  scale = Math.min(availW / W, availH / H);
+  preview.style.width = Math.round(W * scale) + 'px';
+  preview.style.height = Math.round(H * scale) + 'px';
+  draw();
+}
+
+function draw() {
+  if (!scene) return;
+  const w = Math.max(1, Math.round(W * scale));
+  const h = Math.max(1, Math.round(H * scale));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const pw = Math.round(w * dpr);
+  const ph = Math.round(h * dpr);
+  if (preview.width !== pw || preview.height !== ph) {
+    preview.width = pw;
+    preview.height = ph;
+  }
+  pctx.setTransform(pw / W, 0, 0, ph / H, 0, 0);
+  paint(pctx, scene);
+}
+
+function rebuild() {
+  scene = buildScene();
+  preview.setAttribute(
+    'aria-label',
+    'Poster preview: seed ' + scene.meta.seed + ', ' + scene.meta.style + ' style, ' + scene.meta.palette + ' palette.'
+  );
+  layout();
+  saveState();
+}
+
+function schedule() {
+  if (rafPending) return;
+  rafPending = requestAnimationFrame(() => {
+    rafPending = 0;
+    rebuild();
+  });
+}
+
+function randomSeed() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 5; i++) s += chars[(Math.random() * chars.length) | 0];
+  return s;
+}
+
+function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function fileName(ext) {
+  const slug = normalizeSeed(state.seed).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'seed';
+  return 'seed-press-' + slug + '-' + scene.meta.style.toLowerCase() + '-' + scene.meta.palette.toLowerCase() + '.' + ext;
+}
+
+let toastTimer = 0;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+}
+
+function exportPng() {
+  if (!scene) return;
+  const c = document.createElement('canvas');
+  c.width = W * 2;
+  c.height = H * 2;
+  const cx = c.getContext('2d');
+  cx.setTransform(2, 0, 0, 2, 0, 0);
+  paint(cx, scene);
+  c.toBlob((blob) => {
+    if (!blob) { showToast('PNG export failed'); return; }
+    download(blob, fileName('png'));
+    showToast('PNG saved · 2400 × 3200');
+  }, 'image/png');
+}
+
+function exportSvg() {
+  if (!scene) return;
+  try {
+    const svg = toSvg(scene);
+    download(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), fileName('svg'));
+    showToast('SVG saved · vector ' + W + ' × ' + H);
+  } catch (e) {
+    showToast('SVG export failed');
+  }
+}
+
+/* ---------- events ---------- */
+
+seedInput.addEventListener('input', () => {
+  state.seed = seedInput.value;
+  schedule();
+});
+
+seedInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    rebuild();
+  }
+});
+
+seedInput.addEventListener('blur', () => {
+  const normalized = normalizeSeed(seedInput.value);
+  seedInput.value = normalized;
+  state.seed = normalized;
+  rebuild();
+});
+
+function shuffleSeed() {
+  state.seed = randomSeed();
+  seedInput.value = state.seed;
+  rebuild();
+  showToast('New seed · ' + state.seed);
+}
+
+diceBtn.addEventListener('click', shuffleSeed);
+
+densityInput.addEventListener('input', () => {
+  state.density = clamp(Number(densityInput.value) || 0, 0, 100);
+  densityOut.textContent = String(state.density);
+  schedule();
+});
+
+pngBtn.addEventListener('click', exportPng);
+svgBtn.addEventListener('click', exportSvg);
+
+addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = (e.target && e.target.tagName) || '';
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+  if (e.key.toLowerCase() === 'n') {
+    e.preventDefault();
+    shuffleSeed();
+  }
+});
+
+window.addEventListener('resize', layout);
+if (window.ResizeObserver) new ResizeObserver(layout).observe(stage);
+
+/* ---------- init ---------- */
+
+buildControls();
+seedInput.value = state.seed;
+densityInput.value = String(state.density);
+densityOut.textContent = String(state.density);
+syncControls();
+rebuild();
+
+})();
+</script>
+</body>
+</html>
