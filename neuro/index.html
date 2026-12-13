@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#04060d">
 <title>Neuro Lab — a machine-learning workbench</title>
-<meta name="description" content="A browser machine-learning workbench: train tiny neural networks with neuroevolution, measure them on held-out episodes, save and share models. Three tasks, no server.">
+<meta name="description" content="A browser machine-learning workbench: train tiny neural networks with neuroevolution, measure them on held-out episodes, save and share models. Four tasks, no server.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='14' cy='32' r='4' fill='%239fe8ff'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23b69cff'/%3E%3Ccircle cx='50' cy='24' r='4.5' fill='%23ffd479'/%3E%3Cpath d='M18 32 L27 32 M37 32 L46 25' stroke='%239fe8ff' stroke-width='2' stroke-linecap='round' opacity='.6'/%3E%3C/svg%3E">
 <style>
   :root{
@@ -168,6 +168,9 @@
     padding:4px 8px;font-family:var(--mono);font-size:9px;color:var(--ink);
   }
   .speedRow span:last-child{margin-left:auto;font-family:var(--mono);font-size:8px;letter-spacing:0;color:var(--dim2);text-transform:none}
+  .ffRow{display:grid;grid-template-columns:auto 52px minmax(0,1fr);align-items:center;gap:7px;margin-top:7px;font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+  .ffRow input{width:100%;background:rgba(120,160,220,.06);border:1px solid var(--line);border-radius:6px;padding:4px 5px;color:var(--ink);font-family:var(--mono);font-size:10px;letter-spacing:0;text-align:center}
+  .ffRow .ghostBtn{padding:5px 8px;font-size:8.5px}
 
   .log{flex:1 1 auto;min-height:0;overflow:auto;font-family:var(--mono);font-size:9px;line-height:1.65;color:var(--dim)}
   .log::-webkit-scrollbar{width:5px}
@@ -428,11 +431,12 @@
   <section id="viewTrain" class="view" aria-label="Training workspace">
     <aside class="rail left">
       <section class="card">
-        <div class="cardHead"><h2>Experiment</h2><span class="pill">3 tasks</span></div>
+        <div class="cardHead"><h2>Experiment</h2><span class="pill">4 tasks</span></div>
         <div class="taskGrid">
           <button class="task on" data-mode="reach" type="button"><b>Reach</b><span>navigate to a goal</span></button>
           <button class="task" data-mode="duel" type="button"><b>Duel</b><span>prey vs hunters</span></button>
           <button class="task" data-mode="collect" type="button"><b>Collect</b><span>gather six lights</span></button>
+          <button class="task" data-mode="slalom" type="button"><b>Slalom</b><span>pass five gates</span></button>
         </div>
         <p class="taskCopy" id="taskCopy">A pilot must touch the goal within 6 s. Fitness rewards closing the distance and arriving early.</p>
       </section>
@@ -451,13 +455,18 @@
           <button id="resetBtn" class="ghostBtn" type="button" title="Reset with the current seed">Reset</button>
         </div>
         <div class="speedRow"><span>speed</span><button id="speedBtn" type="button">2×</button><span id="seedTag">seed 20261212</span></div>
+        <div class="ffRow">
+          <span>batch</span>
+          <input id="ffN" type="number" inputmode="numeric" min="1" max="60" step="1" value="10" aria-label="Generations to train at once">
+          <button id="ffBtn" class="ghostBtn" type="button" title="Train many generations at once">Run</button>
+        </div>
       </section>
 
       <section class="card grow">
         <div class="cardHead"><h2>Run log</h2><span class="pill" id="logCount">0</span></div>
         <div class="log" id="log" aria-live="polite"><p class="logEmpty">No runs yet. Start training to log generations.</p></div>
       </section>
-      <p class="footNote">space pause · s step · e export · no server</p>
+      <p class="footNote">space pause · s step · f batch · e export · no server</p>
     </aside>
 
     <div class="rail center">
@@ -481,6 +490,7 @@
           <div class="chartTools">
             <span class="legendItem"><i class="best"></i>best</span>
             <span class="legendItem"><i class="mean"></i>mean</span>
+            <button id="reportBtn" class="mini" type="button" title="Download this run as a JSON report">Report</button>
             <button id="csvBtn" class="mini" type="button" title="Download metrics as CSV">CSV</button>
           </div>
         </div>
@@ -583,7 +593,8 @@
         <div class="cardHead"><h2>Method</h2><span class="pill">backprop-free</span></div>
         <p><b>Model.</b> A tiny feed-forward network: 8 senses → 10 tanh units → 2 outputs (turn, thrust). 112 parameters in total.</p>
         <p><b>Training.</b> Neuroevolution. 36 policies per generation, ranked by fitness, with elitism, tournament selection, uniform crossover and Gaussian mutation. No labels, no gradients, no server.</p>
-        <p><b>Testing.</b> 16 fixed held-out seeds. Success is task-specific: touch the goal, collect a light, or meet the duel survival/tag target.</p>
+        <p><b>Batch.</b> Run many generations at once. Batch training uses the same engine, so results match step-by-step runs. Export the metrics as CSV or the whole run as a JSON report.</p>
+        <p><b>Testing.</b> 16 fixed held-out seeds. Success is task-specific: touch the goal, pass three of five gates, collect a light, or meet the duel survival/tag target.</p>
       </section>
     </div>
   </section>
@@ -636,7 +647,8 @@ const toastEl = $('toast');
 const brainGenEl = $('brainGen'), modelFit = $('modelFit'), modelGen = $('modelGen');
 const teamTabs = $('teamTabs'), teamPrey = $('teamPrey'), teamHunt = $('teamHunt');
 const inspectBtn = $('inspectBtn'), shareBtn = $('shareBtn'), exportBtn = $('exportBtn');
-const csvBtn = $('csvBtn'), teleTag = $('teleTag');
+const csvBtn = $('csvBtn'), reportBtn = $('reportBtn'), teleTag = $('teleTag');
+const ffN = $('ffN'), ffBtn = $('ffBtn');
 const sensorEls = [], sensorValEls = [];
 for (let i = 0; i < 8; i++) { sensorEls.push($('s' + i)); sensorValEls.push($('s' + i + 'v')); }
 const outTurn = $('outTurn'), outTurnVal = $('outTurnVal'), outThrust = $('outThrust'), outThrustVal = $('outThrustVal');
@@ -659,6 +671,9 @@ const STEP = 1 / 60;
 const EP_REACH = 6;
 const EP_DUEL = 8;
 const EP_COLLECT = 7;
+const EP_SLALOM = 9;
+const GATE_COUNT = 5;
+const GATE_R = 30;
 const TURN = 8.2;
 const THRUST = 480;
 const DRAG = 2;
@@ -719,6 +734,7 @@ let history = [[], []];
 let hitsCount = 0;
 let tagsNow = 0;
 let orbs = [];
+let gates = [];
 let collected = 0;
 let netBrain = null;
 let mutScale = 1;
@@ -737,7 +753,7 @@ let logN = 0;
 
 const teamRGB = (t) => (t === 0 ? '143,240,207' : '255,159,199');
 const modeTeams = () => (mode === 'duel' ? [0, 1] : [0]);
-const epTime = () => (mode === 'duel' ? EP_DUEL : mode === 'collect' ? EP_COLLECT : EP_REACH);
+const epTime = () => (mode === 'duel' ? EP_DUEL : mode === 'collect' ? EP_COLLECT : mode === 'slalom' ? EP_SLALOM : EP_REACH);
 
 /* ---------- brains ---------- */
 
@@ -809,7 +825,7 @@ function newAgent(brain, team) {
     team,
     brain,
     fit: 0, startDist: 1, minDist: 1, reachedAt: -1,
-    tags: 0, survived: 0, immune: 0, orbs: 0,
+    tags: 0, survived: 0, immune: 0, orbs: 0, gate: 0,
     trail: [], trailT: 0,
     inp: new Float32Array(IN),
     hid: new Float32Array(HID),
@@ -836,6 +852,7 @@ function resetAgents(rnd = RNG) {
     a.survived = 0;
     a.immune = 0;
     a.orbs = 0;
+    a.gate = 0;
     a.fit = 0;
     a.trail.length = 0;
     a.trailT = 0;
@@ -863,6 +880,7 @@ function placeField(rnd = RNG) {
   hunterStart.x = clamp(cx * 2 - px, arena.x0 + 30, arena.x1 - 30);
   hunterStart.y = clamp(cy * 2 - py, arena.y0 + 30, arena.y1 - 30);
   if (mode === 'collect') placeOrbs(rnd);
+  if (mode === 'slalom') placeGates(rnd);
 }
 
 function placeOrbs(rnd = RNG) {
@@ -881,6 +899,26 @@ function placeOrbs(rnd = RNG) {
       }
     }
     orbs.push({ x, y });
+  }
+}
+
+function placeGates(rnd = RNG) {
+  const rr = (a, b) => a + rnd() * (b - a);
+  gates = [];
+  const len = Math.hypot(goal.x - start.x, goal.y - start.y) || 1;
+  const dx = (goal.x - start.x) / len;
+  const dy = (goal.y - start.y) / len;
+  const nx = -dy;
+  const ny = dx;
+  const amp = Math.min(arena.x1 - arena.x0, arena.y1 - arena.y0) * 0.22;
+  for (let i = 0; i < GATE_COUNT; i++) {
+    const t = (i + 1) / (GATE_COUNT + 1);
+    const side = i % 2 === 0 ? 1 : -1;
+    const off = side * amp * (0.7 + rr(-0.16, 0.16));
+    gates.push({
+      x: clamp(start.x + dx * len * t + nx * off, arena.x0 + 30, arena.x1 - 30),
+      y: clamp(start.y + dy * len * t + ny * off, arena.y0 + 30, arena.y1 - 30),
+    });
   }
 }
 
@@ -968,6 +1006,11 @@ function simulate(a, dt) {
     const o = nearestOrb(a);
     if (!o) return;
     tx = o.x; ty = o.y; dist = o.d;
+  } else if (mode === 'slalom') {
+    const g = gates[Math.min(a.gate, GATE_COUNT - 1)];
+    if (!g) return;
+    tx = g.x; ty = g.y; dist = Math.hypot(tx - a.x, ty - a.y);
+    if (dist < a.minDist) a.minDist = dist;
   } else {
     tx = goal.x; ty = goal.y;
     dist = Math.hypot(tx - a.x, ty - a.y);
@@ -1054,6 +1097,20 @@ function simulate(a, dt) {
     const no = nearestOrb(a);
     const nd = no ? no.d : 999;
     a.fit = a.orbs * 260 + Math.max(0, 320 - nd) * 0.35;
+  } else if (mode === 'slalom') {
+    if (a.gate < GATE_COUNT) {
+      const g = gates[a.gate];
+      if (g && Math.hypot(g.x - a.x, g.y - a.y) < GATE_R) {
+        a.gate += 1;
+        bursts.push({ x: g.x, y: g.y, t: 0, col: '255,212,121' });
+        if (a.gate >= GATE_COUNT) a.reachedAt = simT;
+      }
+    }
+    const nxt = gates[Math.min(a.gate, GATE_COUNT - 1)];
+    const nd = nxt ? Math.hypot(nxt.x - a.x, nxt.y - a.y) : 0;
+    a.fit = a.gate * 140 + (a.reachedAt >= 0
+      ? 180 + 60 * (1 - a.reachedAt / EP_SLALOM)
+      : Math.max(0, 340 - nd) * 0.3);
   } else if (a.team === 0) {
     if (a.immune > 0) a.immune -= dt;
     else a.survived += dt;
@@ -1222,12 +1279,16 @@ const teamLabel = (t) => (mode === 'duel' ? (t === 0 ? 'prey' : 'hunter') : 'pil
 function successOf(a) {
   if (mode === 'reach') return a.reachedAt >= 0;
   if (mode === 'collect') return a.orbs > 0;
+  if (mode === 'slalom') return a.gate >= 3;
   return a.team === 0 ? a.tags === 0 : a.tags > 0;
 }
 
 function updateBanner() {
   if (!showcase) return;
-  const extra = mode === 'duel' ? ' · ' + tagsNow + ' tags' : mode === 'collect' ? ' · ' + collected + ' orbs' : '';
+  const extra = mode === 'duel' ? ' · ' + tagsNow + ' tags'
+    : mode === 'collect' ? ' · ' + collected + ' orbs'
+      : mode === 'slalom' ? ' · ' + (agents[0] ? agents[0].gate : 0) + '/' + GATE_COUNT + ' gates'
+        : '';
   bannerEl.textContent = 'Inspection · ' + teamLabel(showTeam) + ' model · gen ' + pad2(championGen[showTeam]) + extra;
 }
 
@@ -1256,7 +1317,7 @@ function startShowcase() {
     toast('Train one generation first');
     return;
   }
-  snap = { agents, simT, phase, interT, acc, tagsNow, hitsCount, collected };
+  snap = { agents, gates, simT, phase, interT, acc, tagsNow, hitsCount, collected };
   showcase = true;
   phase = 'showcase';
   acc = 0;
@@ -1277,6 +1338,7 @@ function stopShowcase() {
   inspectBtn.classList.remove('on');
   if (snap) {
     agents = snap.agents;
+    gates = snap.gates;
     simT = snap.simT;
     interT = snap.interT;
     acc = snap.acc;
@@ -1312,7 +1374,8 @@ function setMode(m, silent) {
   if (!silent) {
     logLine('task', 'switched to ' + m + ' · seed ' + runSeed, 'info');
     toast(m === 'duel' ? 'Duel · 18 prey vs 18 hunters' :
-      m === 'collect' ? 'Collect · six lights, 36 pilots' : 'Reach · one goal, 36 pilots');
+      m === 'collect' ? 'Collect · six lights, 36 pilots' :
+        m === 'slalom' ? 'Slalom · five gates in order' : 'Reach · one goal, 36 pilots');
   }
 }
 
@@ -1326,7 +1389,9 @@ function syncModeUI() {
     ? 'A pilot must touch the goal within 6 s. Fitness rewards closing the distance and arriving early.'
     : mode === 'collect'
       ? 'Six lights respawn across the arena. Fitness rewards pickups and staying near the next light.'
-      : '18 prey and 18 hunters co-evolve. Prey score by surviving; hunters score by tagging.';
+      : mode === 'slalom'
+        ? 'Five gates form a zig-zag course. A pilot must pass them in order within 9 s. Fitness rewards gates and a fast finish.'
+        : '18 prey and 18 hunters co-evolve. Prey score by surviving; hunters score by tagging.';
   vpTask.textContent = 'environment · ' + mode + (mode === 'duel' ? ' · ' + teamName(showTeam) : '');
 }
 
@@ -1398,6 +1463,10 @@ function resize() {
   for (const o of orbs) {
     o.x = clamp(o.x, arena.x0 + 20, arena.x1 - 20);
     o.y = clamp(o.y, arena.y0 + 20, arena.y1 - 20);
+  }
+  for (const g of gates) {
+    g.x = clamp(g.x, arena.x0 + 30, arena.x1 - 30);
+    g.y = clamp(g.y, arena.y0 + 30, arena.y1 - 30);
   }
 
   buildBg();
@@ -1478,6 +1547,40 @@ function drawGoal(now) {
   ctx.fillStyle = 'rgba(255,212,121,.42)';
   ctx.fillText('GOAL', goal.x, goal.y + 47);
   ctx.restore();
+}
+
+function drawGates(now) {
+  const lead = findLead(0);
+  const at = lead ? Math.min(lead.gate, GATE_COUNT - 1) : 0;
+  for (let i = 0; i < gates.length; i++) {
+    const g = gates[i];
+    const done = lead ? i < lead.gate : false;
+    const isNext = i === at && !done;
+    const pulse = (Math.sin(now * 0.0024 + i * 1.7) + 1) * 0.5;
+    ctx.save();
+    if (isNext) {
+      const rg = ctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, 74);
+      rg.addColorStop(0, 'rgba(255,212,121,.16)');
+      rg.addColorStop(1, 'rgba(255,212,121,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, 74, 0, TAU);
+      ctx.fill();
+    }
+    ctx.setLineDash(done ? [] : [4, 8]);
+    ctx.lineDashOffset = -now * 0.016;
+    ctx.strokeStyle = done ? 'rgba(143,240,207,.32)' : isNext ? 'rgba(255,212,121,.85)' : 'rgba(255,212,121,.3)';
+    ctx.lineWidth = isNext ? 1.8 : 1.1;
+    ctx.beginPath();
+    ctx.arc(g.x, g.y, GATE_R + (isNext ? pulse * 2 : 0), 0, TAU);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = done ? 'rgba(143,240,207,.6)' : isNext ? 'rgba(255,240,205,.95)' : 'rgba(255,212,121,.42)';
+    ctx.font = '9px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(i + 1), g.x, g.y + 3);
+    ctx.restore();
+  }
 }
 
 function drawOrbs(now) {
@@ -1592,6 +1695,13 @@ function render(now) {
     const lead = findLead(0);
     const hot = lead && phase !== 'intro' ? lead : null;
     if (hot) drawSensor(hot, goal, '255,212,121');
+    for (const a of agents) drawTrail(a, a === hot);
+    for (const a of agents) drawAgent(a, a === hot);
+  } else if (mode === 'slalom') {
+    drawGates(now);
+    const lead = findLead(0);
+    const hot = lead && phase !== 'intro' ? lead : null;
+    if (hot && gates[hot.gate]) drawSensor(hot, gates[hot.gate], '255,212,121');
     for (const a of agents) drawTrail(a, a === hot);
     for (const a of agents) drawAgent(a, a === hot);
   } else if (mode === 'collect') {
@@ -1857,7 +1967,7 @@ function updateUI() {
   mSucc.textContent = rateV == null ? '—' : pct(rateV);
   mDiv.textContent = fmtNum(sdV);
   mBestNote.textContent = inspecting ? 'champion' : useLast ? 'last generation' : 'current generation';
-  mSuccNote.textContent = mode === 'duel' ? (t === 0 ? 'prey untagged' : 'hunters with a tag') : mode === 'collect' ? 'pilots with a light' : 'pilots at the goal';
+  mSuccNote.textContent = mode === 'duel' ? (t === 0 ? 'prey untagged' : 'hunters with a tag') : mode === 'collect' ? 'pilots with a light' : mode === 'slalom' ? 'pilots past 3 gates' : 'pilots at the goal';
 
   const lead = findLead(t);
   const mb = champion[t] || (lead && lead.brain) || (agents[0] && agents[0].brain);
@@ -1957,7 +2067,7 @@ function exportBrainJSON() {
 }
 
 function packBrains(m, team, genV, brains) {
-  const modeCode = m === 'reach' ? 0 : m === 'duel' ? 1 : 2;
+  const modeCode = m === 'reach' ? 0 : m === 'duel' ? 1 : m === 'collect' ? 2 : 3;
   const bytes = [1, modeCode, team ? 1 : 0, genV & 255, brains.length];
   for (const b of brains) {
     const put = (v) => { bytes.push(Math.round(clamp(v, -3.5, 3.5) / 3.5 * 127) & 255); };
@@ -1990,7 +2100,7 @@ function decodeBrainPayload(payload) {
     const team = bytes[2] === 1 ? 1 : 0;
     const genV = bytes[3];
     const count = bytes[4];
-    if (m > 2 || count < 1 || count > 2) return null;
+    if (m > 3 || count < 1 || count > 2) return null;
     if ((m === 1) !== (count === 2)) return null;
     if (bytes.length !== 5 + count * 112) return null;
     let p = 5;
@@ -2017,7 +2127,7 @@ function decodeBrainPayload(payload) {
       brains.push(b);
     }
     return {
-      mode: m === 0 ? 'reach' : m === 1 ? 'duel' : 'collect',
+      mode: m === 0 ? 'reach' : m === 1 ? 'duel' : m === 2 ? 'collect' : 'slalom',
       team,
       gen: genV,
       brains,
@@ -2031,7 +2141,7 @@ let evaluating = false;
 
 const MODELS_KEY = 'neuro-lab-models-v1';
 const evalTeamName = (m, t) => (m === 'duel' ? (t === 0 ? 'prey' : 'hunters') : 'pilots');
-const successDefText = (m, t) => (m === 'reach' ? 'reach the goal' : m === 'collect' ? 'collect a light' : t === 0 ? 'keep 9+ prey untagged' : 'tag 3+ prey');
+const successDefText = (m, t) => (m === 'reach' ? 'reach the goal' : m === 'collect' ? 'collect a light' : m === 'slalom' ? 'pass 3+ gates' : t === 0 ? 'keep 9+ prey untagged' : 'tag 3+ prey');
 
 function copyShare(link, payload) {
   const done = () => toast('Link copied · send it to anyone');
@@ -2291,7 +2401,7 @@ async function importModelFile(file) {
     let payload = typeof data.payload === 'string' ? data.payload : null;
     let d = payload ? decodeBrainPayload(payload) : null;
     if (!d) {
-      const m = data.experiment === 'collect' ? 'collect' : data.experiment === 'duel' ? 'duel' : 'reach';
+      const m = data.experiment === 'collect' ? 'collect' : data.experiment === 'duel' ? 'duel' : data.experiment === 'slalom' ? 'slalom' : 'reach';
       const b = brainFromJSON(data);
       if (!b || m === 'duel') throw new Error('No complete model in this JSON');
       payload = packBrains(m, 0, Number(data.generation) || 1, [b]);
@@ -2371,7 +2481,7 @@ function renderModels() {
 
 function saveSimState() {
   return {
-    agents, orbs,
+    agents, orbs, gates,
     goal: { x: goal.x, y: goal.y },
     start: { x: start.x, y: start.y },
     preyStart: { x: preyStart.x, y: preyStart.y },
@@ -2383,6 +2493,7 @@ function saveSimState() {
 function restoreSimState(s) {
   agents = s.agents;
   orbs = s.orbs;
+  gates = s.gates;
   goal = s.goal;
   start = s.start;
   preyStart = s.preyStart;
@@ -2435,6 +2546,10 @@ function evalEpisode(policy, seed) {
   if (mode === 'collect') {
     const a = agents[0];
     return { score: a.orbs, success: a.orbs > 0 };
+  }
+  if (mode === 'slalom') {
+    const a = agents[0];
+    return { score: a.gate, success: a.gate >= 3 };
   }
   if (showTeam === 0) {
     const alive = agents.filter((a) => a.team === 0 && a.tags === 0).length;
@@ -2572,6 +2687,61 @@ function renderEval() {
   });
 }
 
+function runReport() {
+  const t = showTeam;
+  if (!champion[t]) return null;
+  const best = history[t], mean = histMean[t], succ = histSucc[t], sd = histSd[t];
+  const startGen = Math.max(1, gen - best.length);
+  const r2 = (v) => Math.round(v * 100) / 100;
+  return {
+    app: 'Neuro Lab',
+    format: 'run-report',
+    version: 2,
+    created: new Date().toISOString(),
+    task: mode,
+    team: teamName(t),
+    seed: runSeed,
+    config: {
+      population: mode === 'duel' ? TEAM_SIZE * 2 : POP,
+      populationPerTeam: mode === 'duel' ? TEAM_SIZE : POP,
+      layers: [IN, HID, OUT],
+      parameters: IN * HID + HID + OUT * HID + OUT,
+      activation: 'tanh',
+      inputs: ['cos(bearing)', 'sin(bearing)', 'distance', 'vx', 'vy', 'sin(heading)', 'cos(heading)', 'bias'],
+      outputs: ['turn', 'thrust'],
+      episodeSeconds: epTime(),
+      mutation: mutScale,
+      elites: eliteN,
+    },
+    training: {
+      generations: best.length,
+      firstGeneration: startGen,
+      lastGeneration: gen,
+      champion: { generation: championGen[t], fitness: championFit[t], bestEver: bestEver[t] },
+      history: best.map((v, i) => ({
+        generation: startGen + i,
+        best: r2(v),
+        mean: r2(mean[i]),
+        successPct: Math.round(succ[i] * 100),
+        diversity: r2(sd[i]),
+      })),
+    },
+    test: lastEval ? JSON.parse(JSON.stringify(lastEval)) : null,
+    model: brainJSON(champion[t]),
+  };
+}
+
+function exportRunReport() {
+  const report = runReport();
+  if (!report) {
+    toast('Train one generation first');
+    return;
+  }
+  downloadJSON('neuro-lab-' + mode + '-' + teamName(showTeam) + '-gen' + pad2(report.training.champion.generation || gen) + '-report.json', report);
+  logLine('export', 'run report · ' + report.training.generations + ' generations', 'info');
+  toast('Run report exported');
+}
+
 function exportHistoryCsv() {
   const t = showTeam;
   const best = history[t];
@@ -2587,6 +2757,38 @@ function exportHistoryCsv() {
   downloadFile('neuro-lab-' + mode + '-' + teamName(t) + '-metrics.csv', out, 'text/csv');
   logLine('export', 'metrics CSV · ' + best.length + ' generations', 'info');
   toast('Metrics exported');
+}
+
+function fastForward() {
+  if (evaluating) {
+    toast('Test run in progress');
+    return;
+  }
+  if (showcase) stopShowcase();
+  const n = clamp(Math.floor(Number(ffN.value)) || 10, 1, 60);
+  ffN.value = String(n);
+  const t0 = performance.now();
+  let done = 0;
+  for (let k = 0; k < n; k++) {
+    phase = 'running';
+    acc = 0;
+    let guard = 0;
+    while (phase === 'running' && guard++ < 6000) stepSim(STEP);
+    if (phase !== 'inter') break;
+    interT = 0;
+    evolveAndStart();
+    done += 1;
+  }
+  phase = 'paused';
+  acc = 0;
+  if (done > 0) simT = 0;
+  bursts = [];
+  updateUI();
+  drawNet();
+  drawSpark();
+  const ms = Math.max(1, Math.round(performance.now() - t0));
+  logLine('batch', done + ' generations in ' + ms + ' ms · now gen ' + pad2(gen) + ' · best ' + fmtNum(championFit[showTeam]), done ? 'good' : 'info');
+  toast(done ? 'Batch · ' + done + ' generations' : 'Nothing left to run');
 }
 
 function startTraining() {
@@ -2708,6 +2910,8 @@ inspectBtn.addEventListener('click', () => { if (showcase) stopShowcase(); else 
 shareBtn.addEventListener('click', shareBrain);
 exportBtn.addEventListener('click', exportBrainJSON);
 csvBtn.addEventListener('click', exportHistoryCsv);
+reportBtn.addEventListener('click', exportRunReport);
+ffBtn.addEventListener('click', fastForward);
 goEval.addEventListener('click', runEvaluation);
 evalRunBtn.addEventListener('click', runEvaluation);
 evalShareBtn.addEventListener('click', shareBrain);
@@ -2743,8 +2947,10 @@ addEventListener('keydown', (e) => {
     resetBtn.click();
   } else if (k === 'e') {
     exportBrainJSON();
+  } else if (k === 'f') {
+    fastForward();
   } else if (k === 'm') {
-    const order = ['reach', 'duel', 'collect'];
+    const order = ['reach', 'duel', 'collect', 'slalom'];
     setMode(order[(order.indexOf(mode) + 1) % order.length]);
   } else if (k === 'escape' && showcase) {
     stopShowcase();
@@ -2824,8 +3030,8 @@ render(performance.now());
 const bootHash = location.hash;
 if (bootHash.indexOf('#brain=') === 0) {
   loadSharedBrain(bootHash.slice(7));
-} else if (bootHash === '#play' || bootHash === '#duel' || bootHash === '#collect') {
-  const m = bootHash === '#duel' ? 'duel' : bootHash === '#collect' ? 'collect' : 'reach';
+} else if (bootHash === '#play' || bootHash === '#duel' || bootHash === '#collect' || bootHash === '#slalom') {
+  const m = bootHash === '#duel' ? 'duel' : bootHash === '#collect' ? 'collect' : bootHash === '#slalom' ? 'slalom' : 'reach';
   if (m !== mode) setMode(m);
   startTraining();
 } else if (bootHash === '#eval') {
